@@ -580,7 +580,14 @@ $('phoneCountry').addEventListener('change',()=>{
   $('phoneError').style.display='none';
 });
 
+$('acceptTerms').addEventListener('change',()=>{ if($('acceptTerms').checked) $('termsError').style.display='none'; });
+
 $('continueBtn').onclick=async()=>{
+  if(!$('acceptTerms').checked){
+    $('termsError').style.display='block';
+    $('acceptTerms').focus();
+    return;
+  }
   if(!$('name').value.trim()||!$('email').value.trim()||!$('phone').value.trim()) {
     alert('Completá nombre, email y teléfono.'); return;
   }
