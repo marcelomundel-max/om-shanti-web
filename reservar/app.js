@@ -555,7 +555,7 @@ function parseGuestPhone(){
   const raw=$('phone').value.trim();
   const country=$('phoneCountry').value;
   if(!raw) throw new Error('Ingresá un teléfono de contacto.');
-  if(!/^[+0-9 ()\-./]+$/.test(raw) || (raw.includes('+') && !raw.startsWith('+')) || (raw.match(/\+/g)||[]).length>1)
+  if(!/^[+0-9 () .-]+$/.test(raw) || (raw.includes('+') && !raw.startsWith('+')) || (raw.match(/\+/g)||[]).length>1)
     throw new Error('El número solo puede contener cifras, espacios, guiones y un + al comienzo.');
   if(country==='OTHER' && !raw.startsWith('+'))
     throw new Error('Para otro país, ingresá el prefijo internacional con +. Ej.: +44…');
