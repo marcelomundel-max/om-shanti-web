@@ -38,6 +38,11 @@ let availableGalleryUnits = new Set();
 function galleryRender() {
   const key=galleryKeys[galleryIndex];
   $('galleryPhoto').src=`assets/galeria/${galleryUnitId}/${key}.webp`;
+  document.querySelectorAll('#gallerySpaces [data-gallery-space]').forEach(btn=>{
+    const selected=btn.dataset.gallerySpace===key;
+    btn.classList.toggle('active',selected);
+    btn.setAttribute('aria-pressed',String(selected));
+  });
   $('galleryPhoto').alt=`${galleryLabels[key]} de la cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
   $('galleryCaption').textContent=`${galleryLabels[key]} · ${galleryIndex+1} de ${galleryKeys.length}`;
   $('galleryDescription').textContent=galleryDescriptions[galleryUnitId];
@@ -61,6 +66,14 @@ function closeGallery(){
   document.body.classList.remove('gallery-open');
   if(galleryReturnFocus?.isConnected)galleryReturnFocus.focus();
 }
+document.querySelectorAll('#gallerySpaces [data-gallery-space]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const index=galleryKeys.indexOf(button.dataset.gallerySpace);
+    if(index<0||!galleryUnitId)return;
+    galleryIndex=index;
+    galleryRender();
+  });
+});
 $('galleryClose').onclick=closeGallery;
 $('galleryDismiss').onclick=closeGallery;
 $('galleryPrev').onclick=()=>{galleryIndex=(galleryIndex+galleryKeys.length-1)%galleryKeys.length;galleryRender()};
