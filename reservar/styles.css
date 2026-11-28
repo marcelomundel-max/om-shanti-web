@@ -162,3 +162,10 @@ body.guide-open{overflow:hidden}
 .guide-dialog .btn{width:100%;margin-top:6px;min-height:48px}
 #paymentHeading,#successStage{scroll-margin-top:88px}
 @media(max-width:560px){.guide-dialog{padding:22px 18px}.guide-dialog h2{font-size:31px}#successStage{scroll-margin-top:75px}}
+
+/* Selector de ambientes: usa las imágenes existentes, no modifica el motor de reservas. */
+.gallery-spaces{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.gallery-spaces button{padding:8px 11px;border:1px solid #d8d5c9;border-radius:999px;background:#f5f2ea;color:#263729;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.gallery-spaces button.active,.gallery-spaces button[aria-pressed="true"]{background:#394e34;color:#fff;border-color:#394e34}
+.gallery-spaces button:focus-visible{outline:3px solid #a37e4b;outline-offset:2px}
+@media(max-width:560px){.gallery-spaces{gap:5px}.gallery-spaces button{padding:7px 9px;font-size:11px}}
