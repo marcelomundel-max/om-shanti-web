@@ -296,32 +296,29 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
 })();
 </script>
 <script>
-/* Promo web separada de tarifas y descuentos reales. Nunca muestra ofertas sin vigencia. */
-(function(){
+/* Promociones vigentes del motor; solo lectura pública, sin tarifas temporales. */
+(async function(){
   const banner=document.getElementById('promoBanner');
   if(!banner)return;
-  const dateInArgentina=()=>{
-    const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-    const v=Object.fromEntries(p.map(x=>[x.type,x.value]));
-    return v.year+'-'+v.month+'-'+v.day;
-  };
-  const isoDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
-  fetch('/promo.json',{cache:'no-store'}).then(response=>{
-    if(!response.ok)throw Error('No promotion config');
-    return response.json();
-  }).then(promo=>{
-    const today=dateInArgentina();
-    if(!promo||promo.active!==true||!isoDay(promo.start_date)||!isoDay(promo.end_date)||promo.start_date>promo.end_date||today<promo.start_date||today>promo.end_date)return;
-    const title=String(promo.title||'').trim();
-    if(!title)return;
-    document.getElementById('promoTitle').textContent=title;
-    const desc=String(promo.description||'').trim();
+  try{
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+    const today=v.year+'-'+v.month+'-'+v.day;
+    const response=await fetch('https://gptevruejeluzmnrfkks.supabase.co/rest/v1/stay_discounts?select=minimum_nights,discount_percent,start_date,end_date&active=eq.true&start_date=lte.'+today+'&end_date=gte.'+today+'&order=minimum_nights.asc,discount_percent.desc',{cache:'no-store',headers:{apikey:"sb_publishable_msDkHKMUawuS-S6uqn5FbA_vsoaK3mJ"}});
+    if(!response.ok)return;
+    const data=await response.json();
+    if(!Array.isArray(data))return;
+    const promos=data.filter(p=>Number.isInteger(Number(p.minimum_nights))&&Number(p.minimum_nights)>0&&Number(p.discount_percent)>0&&Number(p.discount_percent)<100&&p.start_date<=today&&p.end_date>=today);
+    if(!promos.length)return;
+    const fmt=new Intl.NumberFormat('es-AR',{maximumFractionDigits:2});
+    const day=d=>d.split('-').reverse().join('/');
+    const describe=p=>fmt.format(Number(p.discount_percent))+'% OFF desde '+p.minimum_nights+' '+(Number(p.minimum_nights)===1?'noche':'noches');
+    document.getElementById('promoTitle').textContent=promos.length===1?describe(promos[0]):'Descuentos por estadías prolongadas';
     const description=document.getElementById('promoDescription');
-    description.textContent=desc;
-    description.hidden=!desc;
-    document.getElementById('promoAction').textContent=String(promo.button_text||'Consultar disponibilidad').trim()||'Consultar disponibilidad';
+    description.textContent=promos.map(p=>(promos.length>1?describe(p)+' · ':'')+'Estadías del '+day(p.start_date)+' al '+day(p.end_date)).join(' | ')+'. Sujeto a disponibilidad.';
+    description.hidden=false;
     banner.hidden=false;
-  }).catch(()=>{/* Sin datos válidos: el banner permanece oculto */});
+  }catch(e){/* Sin datos válidos: banner oculto. */}
 })();
 </script>
 <!-- Plano turístico ampliado: agregado sin cambiar el mapa de portada -->
