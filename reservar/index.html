@@ -88,6 +88,13 @@
         </div><br>
         <div class="field"><label>¿Venís con mascota?</label><select id="pet"><option value="false">No</option><option value="true">Sí</option></select></div><br>
         <div class="field"><label>Observaciones</label><textarea id="notes" placeholder="Horario estimado de llegada, consulta especial, etc."></textarea></div><br>
+        <div class="field" style="margin:0 0 16px">
+          <label for="acceptTerms" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:normal;line-height:1.5">
+            <input id="acceptTerms" type="checkbox" style="width:19px;height:19px;flex:0 0 19px;margin:3px 0 0;accent-color:#315b3c">
+            <span>Leí y acepto los <a href="/terminos/" target="_blank" rel="noopener">Términos y Condiciones</a> y conozco la <a href="/privacidad/" target="_blank" rel="noopener">Política de Privacidad</a>.</span>
+          </label>
+          <div id="termsError" class="small" role="alert" style="color:#9c2f27;margin-top:6px;display:none">Para continuar, leé y aceptá los Términos y Condiciones.</div>
+        </div>
         <button class="btn primary" id="continueBtn">Continuar</button>
       </div>
       <div id="paymentStage" class="hidden">
@@ -141,7 +148,7 @@
   </div>
 </section>
 </main>
-<footer class="footer"><div class="shell"><strong>OM SHANTI · TIGRE</strong><p>Reservas online · Om Shanti</p><p style="font-size:13px;opacity:.85"><a href="/privacidad/" style="color:inherit">Política de Privacidad</a></p></div></footer>
+<footer class="footer"><div class="shell"><strong>OM SHANTI · TIGRE</strong><p>Reservas online · Om Shanti</p><p style="font-size:13px;opacity:.85"><a href="/terminos/" style="color:inherit">Términos y Condiciones</a> · <a href="/privacidad/" style="color:inherit">Política de Privacidad</a></p></div></footer>
 
 <div id="galleryModal" class="gallery-overlay" role="dialog" aria-modal="true" aria-label="Fotos de la cabaña" aria-hidden="true">
   <div class="gallery-box">
@@ -164,6 +171,6 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
-<script src="app.js?v=20261128phone1"></script>
+<script src="app.js?v=20261128terms1"></script>
 </body>
 </html>
