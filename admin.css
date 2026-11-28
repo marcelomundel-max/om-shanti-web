@@ -128,3 +128,23 @@ html{
     box-shadow:inset 3px 0 0 #5c6f9b;
   }
 }
+
+/* Precio base diario visible solamente en el calendario de escritorio.
+   No modifica disponibilidad, valores de tarifa ni cálculos de reservas. */
+@media(min-width:901px){
+  #calendar .day:not(.head){min-height:86px;position:relative;padding-bottom:25px}
+  #calendar .calendar-night-price{
+    display:block;position:absolute;bottom:7px;left:7px;right:7px;
+    font-size:11px;font-weight:800;line-height:1.15;text-align:right;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  #calendar .calendar-both .day-both{min-height:101px;padding-bottom:7px}
+  #calendar .dual-slot{min-height:27px;position:relative;padding-right:7px}
+  #calendar .dual-slot .calendar-night-price{
+    display:block;position:static;margin-left:auto;flex:0 0 auto;
+    font-size:10px;text-align:right;line-height:1.1;
+  }
+}
+@media(max-width:900px){
+  #calendar .calendar-night-price{display:none!important}
+}
