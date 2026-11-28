@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261106ux1">
+<link rel="stylesheet" href="styles.css?v=20261128gallery1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Meta Pixel: mismo conjunto de datos que la web principal de Om Shanti -->
 <script>
@@ -154,6 +154,13 @@
   <div class="gallery-box">
     <button type="button" class="gallery-close" id="galleryClose" aria-label="Cerrar galería">×</button>
     <h2 id="galleryTitle">Conocé la cabaña</h2>
+    <nav id="gallerySpaces" class="gallery-spaces" aria-label="Elegí un ambiente de la cabaña">
+      <button type="button" data-gallery-space="deck" aria-pressed="true">Deck</button>
+      <button type="button" data-gallery-space="living" aria-pressed="false">Living</button>
+      <button type="button" data-gallery-space="cocina" aria-pressed="false">Cocina</button>
+      <button type="button" data-gallery-space="dormitorio" aria-pressed="false">Dormitorio</button>
+      <button type="button" data-gallery-space="bano" aria-pressed="false">Baño</button>
+    </nav>
     <div class="gallery-photo-wrap"><button type="button" id="galleryPrev" class="gallery-arrow" aria-label="Foto anterior">‹</button><img id="galleryPhoto" alt="Fotografía de la cabaña"><button type="button" id="galleryNext" class="gallery-arrow" aria-label="Foto siguiente">›</button></div>
     <div id="galleryCaption" class="gallery-caption"></div>
     <p id="galleryDescription" class="gallery-description"></p>
@@ -171,6 +178,6 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
-<script src="app.js?v=20261128terms1"></script>
+<script src="app.js?v=20261128gallery1"></script>
 </body>
 </html>
