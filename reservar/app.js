@@ -35,16 +35,20 @@ let galleryUnitId = null;
 let galleryIndex = 0;
 let galleryReturnFocus = null;
 let availableGalleryUnits = new Set();
+// Cada ambiente tiene dos fotos nuevas. Las portadas existentes se mantienen.
+const galleryPhotosPerSpace=2;
+const galleryPhotoCount=galleryKeys.length*galleryPhotosPerSpace;
 function galleryRender() {
-  const key=galleryKeys[galleryIndex];
-  $('galleryPhoto').src=`assets/galeria/${galleryUnitId}/${key}.webp`;
+  const key=galleryKeys[Math.floor(galleryIndex/galleryPhotosPerSpace)];
+  const photo=(galleryIndex%galleryPhotosPerSpace)+1;
+  $('galleryPhoto').src=`assets/galeria/${galleryUnitId}/${key}-${photo}.webp`;
   document.querySelectorAll('#gallerySpaces [data-gallery-space]').forEach(btn=>{
     const selected=btn.dataset.gallerySpace===key;
     btn.classList.toggle('active',selected);
     btn.setAttribute('aria-pressed',String(selected));
   });
-  $('galleryPhoto').alt=`${galleryLabels[key]} de la cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
-  $('galleryCaption').textContent=`${galleryLabels[key]} · ${galleryIndex+1} de ${galleryKeys.length}`;
+  $('galleryPhoto').alt=`${galleryLabels[key]}, foto ${photo} de 2, cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
+  $('galleryCaption').textContent=`${galleryLabels[key]} · foto ${photo} de 2 · ${galleryIndex+1} de ${galleryPhotoCount}`;
   $('galleryDescription').textContent=galleryDescriptions[galleryUnitId];
   $('galleryTitle').textContent=`Cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
 }
@@ -70,14 +74,14 @@ document.querySelectorAll('#gallerySpaces [data-gallery-space]').forEach(button=
   button.addEventListener('click',()=>{
     const index=galleryKeys.indexOf(button.dataset.gallerySpace);
     if(index<0||!galleryUnitId)return;
-    galleryIndex=index;
+    galleryIndex=index*galleryPhotosPerSpace;
     galleryRender();
   });
 });
 $('galleryClose').onclick=closeGallery;
 $('galleryDismiss').onclick=closeGallery;
-$('galleryPrev').onclick=()=>{galleryIndex=(galleryIndex+galleryKeys.length-1)%galleryKeys.length;galleryRender()};
-$('galleryNext').onclick=()=>{galleryIndex=(galleryIndex+1)%galleryKeys.length;galleryRender()};
+$('galleryPrev').onclick=()=>{galleryIndex=(galleryIndex+galleryPhotoCount-1)%galleryPhotoCount;galleryRender()};
+$('galleryNext').onclick=()=>{galleryIndex=(galleryIndex+1)%galleryPhotoCount;galleryRender()};
 $('galleryModal').addEventListener('click',e=>{if(e.target===$('galleryModal'))closeGallery()});
 document.addEventListener('keydown',e=>{
   if(!$('galleryModal').classList.contains('open'))return;
