@@ -164,16 +164,17 @@ html{scroll-padding-top:80px}
 .amenity p{font-size:13px;color:var(--muted);line-height:1.55;margin-top:5px}
 @media(max-width:600px){.facts > a,.facts > div,.facts .fact-pet summary{padding:12px 5px}.amenities-grid{grid-template-columns:1fr}.amenity{padding:14px}}
 
-/* Banner promocional flotante, separado de los CTA fijos. */
+/* Banner promocional compacto, fijo debajo del encabezado. */
 .promo-banner[hidden]{display:none!important}
-.promo-banner{position:fixed;left:18px;bottom:76px;width:min(320px,calc(100vw - 36px));padding:14px 16px;background:#e9eddd;border:1px solid #cad4bd;border-radius:16px;box-shadow:0 8px 28px #17291c35;display:flex;flex-direction:column;align-items:flex-start;gap:9px;z-index:35;max-height:55vh;overflow:auto}
-.promo-banner .promo-close{position:absolute;top:5px;right:7px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--green);font-size:24px;line-height:1}
+.promo-banner{position:fixed;right:16px;top:78px;width:min(245px,calc(100vw - 32px));padding:10px 12px;background:#e9eddd;border:1px solid #cad4bd;border-radius:12px;box-shadow:0 5px 18px #17291c30;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:35;max-height:50vh;overflow:auto}
+.promo-banner .promo-close{position:absolute;top:3px;right:4px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--green);font-size:22px;line-height:1}
 .promo-banner .promo-close:focus-visible{outline:2px solid var(--green)}
-.promo-banner .promo-tag{display:block;color:#526b45;font-size:10px;letter-spacing:.14em;font-weight:800;margin-bottom:4px;padding-right:25px}
-.promo-banner h2{font-family:Inter,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:800;color:var(--green);padding-right:18px}
-.promo-banner p{color:#4a5948;font-size:12px;margin:4px 0 0}
-.promo-banner .promo-action{display:inline-flex;padding:9px 13px;border-radius:999px;background:var(--green);color:white;font-size:12px;text-decoration:none;font-weight:700}
-@media(max-width:600px){.promo-banner{left:10px;bottom:calc(85px + env(safe-area-inset-bottom,0px));width:min(255px,calc(100vw - 88px));padding:11px 12px;gap:7px;border-radius:13px}.promo-banner h2{font-size:17px}.promo-banner p{font-size:11px}.promo-banner .promo-action{font-size:11px;padding:8px 10px}}
+.promo-banner .promo-tag{display:block;color:#526b45;font-size:9px;letter-spacing:.1em;font-weight:800;margin-bottom:3px;padding-right:25px}
+.promo-banner h2{font-family:Inter,Arial,sans-serif;font-size:16px;line-height:1.2;font-weight:800;color:var(--green);padding-right:12px}
+.promo-banner p{color:#4a5948;font-size:11px;line-height:1.35;margin:4px 0 0}
+.promo-banner .promo-action{display:inline-flex;padding:7px 10px;border-radius:999px;background:var(--green);color:white;font-size:11px;text-decoration:none;font-weight:700}
+@media(max-width:600px){.promo-banner{right:10px;top:78px;width:min(180px,calc(100vw - 24px));padding:8px 10px;gap:5px;border-radius:11px}.promo-banner h2{font-size:14px}.promo-banner p{font-size:10px}.promo-banner .promo-action{font-size:10px;padding:6px 8px}.promo-banner .promo-tag{font-size:8px;letter-spacing:.06em}.promo-banner .promo-close{right:2px;top:1px}}
+
 
 /* Textos ampliados: indicador discreto, sin alterar el diseño de las tarjetas. */
 .tile:not(.story-tile) .read-more{display:block;margin-top:10px;color:#263c2e;font-size:12px;font-weight:700}
