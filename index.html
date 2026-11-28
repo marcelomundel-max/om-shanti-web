@@ -164,6 +164,14 @@ html{scroll-padding-top:80px}
 .amenity p{font-size:13px;color:var(--muted);line-height:1.55;margin-top:5px}
 @media(max-width:600px){.facts > a,.facts > div,.facts .fact-pet summary{padding:12px 5px}.amenities-grid{grid-template-columns:1fr}.amenity{padding:14px}}
 
+/* Banner promocional: oculto si no hay oferta activa; no tapa botones flotantes. */
+.promo-banner[hidden]{display:none!important}
+.promo-banner{max-width:1220px;margin:0 auto;padding:14px max(5vw,20px);background:#e9eddd;border-bottom:1px solid #cad4bd;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.promo-banner .promo-tag{display:block;color:#526b45;font-size:10px;letter-spacing:.14em;font-weight:800;margin-bottom:4px}
+.promo-banner h2{font-family:Inter,Arial,sans-serif;font-size:16px;line-height:1.4;font-weight:800;color:var(--green)}
+.promo-banner p{color:#4a5948;font-size:13px;margin:3px 0 0;max-width:700px}
+.promo-banner .promo-action{display:inline-flex;white-space:nowrap;padding:10px 15px;border-radius:999px;background:var(--green);color:white;font-size:12px;text-decoration:none;font-weight:700}
+@media(max-width:600px){.promo-banner{padding:13px 16px;flex-direction:column;align-items:stretch;gap:10px}.promo-banner .promo-action{align-self:flex-start}}
 /* Textos ampliados: indicador discreto, sin alterar el diseño de las tarjetas. */
 .tile:not(.story-tile) .read-more{display:block;margin-top:10px;color:#263c2e;font-size:12px;font-weight:700}
 #experiencias .tile .read-more{margin-bottom:2px}
@@ -176,6 +184,10 @@ html{scroll-padding-top:80px}
 <div class="fact-static"><strong>☕ Desayuno</strong><span>De bienvenida</span></div>
 </div>
 <main>
+<aside class="promo-banner" id="promoBanner" aria-label="Promoción vigente" hidden>
+ <div><span class="promo-tag">PROMOCIÓN ESPECIAL</span><h2 id="promoTitle"></h2><p id="promoDescription"></p></div>
+ <a class="promo-action" id="promoAction" href="/reservar/" data-cta-location="promo_banner" data-cta-type="booking">Consultar disponibilidad</a>
+</aside>
 <section class="section" id="cabana"><div class="heading"><div><span class="eyebrow">EL ALOJAMIENTO</span><h2>Conocé Om Shanti por dentro.</h2><p>Un espacio cálido, con deck y galería techada. Mirá sus rincones sin recorrer una galería interminable.</p></div></div><div class="slide-wrap"><div class="track"><article class="tile" data-full="En Om Shanti, el deck es mucho más que un espacio al aire libre: es ese rincón donde el tiempo parece ir más despacio. Podés empezar la mañana con unos mates, leer un libro o simplemente disfrutar de un momento de tranquilidad. Un lugar para desconectar sin alejarte de Tigre centro."><img loading="lazy" decoding="async" alt="Deck de Om Shanti" src="assets/deck1.webp"/><div class="copy"><h3>El deck</h3><p>Un rincón para frenar y disfrutar sin apuro.</p><span aria-hidden="true" class="read-more">Ver más detalles ↗</span></div></article><article class="tile" data-full="Nuestras cabañas en Tigre están pensadas para una escapada cómoda y sin complicaciones. El ambiente integra cama doble, futón y un sector funcional para disfrutar la estadía a tu ritmo. Son ideales para dos personas y cuentan con capacidad de hasta cuatro huéspedes."><img loading="lazy" decoding="async" alt="Interior de Om Shanti" src="assets/interior.webp"/><div class="copy"><h3>La cabaña</h3><p>Cama doble, futón y un ambiente cómodo y funcional.</p><span aria-hidden="true" class="read-more">Ver más detalles ↗</span></div></article><article class="tile" data-full="¿Y si llueve durante tu escapada a Tigre? La galería techada permite seguir disfrutando del aire libre, incluso cuando el clima cambia. Un espacio reparado para compartir unos mates, escuchar la lluvia y descansar sin apuro. Además, el acceso a Om Shanti es por calles urbanas, sin barro."><img loading="lazy" decoding="async" alt="Galería techada" src="assets/deck2.webp"/><div class="copy"><h3>La galería</h3><p>Un lugar para disfrutar incluso cuando llueve.</p><span aria-hidden="true" class="read-more">Ver más detalles ↗</span></div></article><article class="tile" data-full="A veces, una escapada de fin de semana es todo lo que necesitás para cambiar de aire. En Om Shanti buscamos que encuentres un ambiente cálido y tranquilo, donde puedas bajar el ritmo después de pasear por Tigre y dedicarte tiempo de calidad."><img loading="lazy" decoding="async" alt="Cama de Om Shanti" src="assets/bed.webp"/><div class="copy"><h3>Descanso</h3><p>Un espacio pensado para bajar el ritmo.</p><span aria-hidden="true" class="read-more">Ver más detalles ↗</span></div></article><article class="tile" data-full="Para que tu estadía sea práctica y confortable, las cabañas cuentan con aire acondicionado frío/calor, WiFi, Smart TV con plataformas digitales y televisión por cable. También te espera un desayuno de bienvenida. Todo preparado para que puedas concentrarte en lo importante: disfrutar tu descanso."><img loading="lazy" decoding="async" alt="Baño de Om Shanti" src="assets/bathroom.webp"/><div class="copy"><h3>Comodidades</h3><p>Aire frío/calor, WiFi, Smart TV con plataformas digitales y televisión por cable.</p><span aria-hidden="true" class="read-more">Ver más detalles ↗</span></div></article></div></div><div aria-label="Progreso de la galería" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="carousel-progress" role="progressbar"><span class="carousel-progress-thumb"></span></div></section>
 <section class="section amenities-section" id="comodidades" aria-labelledby="comodidades-titulo"><div class="heading"><div><span class="eyebrow">INCLUIDO EN TU ESTADÍA</span><h2 id="comodidades-titulo">Todo lo que encontrás en Om Shanti.</h2><p>Las dos cabañas, Zen y Rustic, ofrecen estas comodidades para que disfrutes a tu ritmo.</p></div></div><div class="amenities-grid"><article class="amenity"><span class="amenity-icon" aria-hidden="true">🛏️</span><div><h3>Descanso</h3><p>Cama doble, futón, sábanas, frazadas y almohadas. Capacidad de hasta 4 huéspedes.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">🍳</span><div><h3>Cocina equipada</h3><p>Heladera, anafe eléctrico, horno eléctrico, pava eléctrica, vajilla y utensilios de cocina.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">🚿</span><div><h3>Baño privado</h3><p>Ducha, toallas, jabón, champú y secador de pelo.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">📺</span><div><h3>Entretenimiento y conectividad</h3><p>Smart TV con plataformas digitales, televisión por cable y WiFi.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">❄️</span><div><h3>Climatización</h3><p>Aire acondicionado frío/calor.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">🌿</span><div><h3>Espacios exteriores</h3><p>Deck, galería techada, hamaca paraguaya y sillones para disfrutar al aire libre.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">☕</span><div><h3>Bienvenida</h3><p>Desayuno de bienvenida incluido.</p></div></article><article class="amenity"><span class="amenity-icon" aria-hidden="true">🐾</span><div><h3>Mascotas y estacionamiento</h3><p>Se aceptan mascotas. Estacionamiento en la calle, sin cochera privada.</p></div></article></div></section>
 <section class="section" id="ubicacion"><div class="heading"><div><span class="eyebrow">NUESTRA UBICACIÓN</span><h2>En Tigre centro, cerca de todo.</h2><p>Una escapada tranquila con los paseos y la gastronomía de Tigre a pocos pasos.</p></div></div><div class="location-grid"><div class="location-map-trigger"><button type="button" class="map-open" id="openTigreMap" aria-label="Abrir plano turístico de Tigre con zoom"><img alt="Mapa de ubicación de Om Shanti en Tigre centro" class="location-map" loading="lazy" src="assets/mapa-om-shanti.webp"/><span class="map-open-label">🔎 Tocá para explorar Tigre</span></button></div><div class="location-facts"><div><strong>📍 Om Shanti</strong>En Tigre centro</div><div><strong>🌊 Paseo Victorica</strong>A unos 200 metros</div><div><strong>🏛️ Museo de Arte Tigre</strong>A unos 15 minutos caminando</div><div><strong>🛍️ Puerto de Frutos</strong>A unos 15 minutos caminando</div><div><strong>☕ Gastronomía</strong>Bares y restaurantes a pasos</div></div></div></section>
@@ -281,6 +293,35 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
  });
  const share=document.getElementById('quickShare');
  if(share){share.addEventListener('click',function(){ga('share_whatsapp',{method:'native_or_copy',content_type:'website',item_id:'om_shanti_web'});meta('ShareWhatsApp',{method:'native_or_copy',content_name:'Om Shanti Web'});});}
+})();
+</script>
+<script>
+/* Promo web separada de tarifas y descuentos reales. Nunca muestra ofertas sin vigencia. */
+(function(){
+  const banner=document.getElementById('promoBanner');
+  if(!banner)return;
+  const dateInArgentina=()=>{
+    const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const v=Object.fromEntries(p.map(x=>[x.type,x.value]));
+    return v.year+'-'+v.month+'-'+v.day;
+  };
+  const isoDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+  fetch('/promo.json',{cache:'no-store'}).then(response=>{
+    if(!response.ok)throw Error('No promotion config');
+    return response.json();
+  }).then(promo=>{
+    const today=dateInArgentina();
+    if(!promo||promo.active!==true||!isoDay(promo.start_date)||!isoDay(promo.end_date)||promo.start_date>promo.end_date||today<promo.start_date||today>promo.end_date)return;
+    const title=String(promo.title||'').trim();
+    if(!title)return;
+    document.getElementById('promoTitle').textContent=title;
+    const desc=String(promo.description||'').trim();
+    const description=document.getElementById('promoDescription');
+    description.textContent=desc;
+    description.hidden=!desc;
+    document.getElementById('promoAction').textContent=String(promo.button_text||'Consultar disponibilidad').trim()||'Consultar disponibilidad';
+    banner.hidden=false;
+  }).catch(()=>{/* Sin datos válidos: el banner permanece oculto */});
 })();
 </script>
 <!-- Plano turístico ampliado: agregado sin cambiar el mapa de portada -->
