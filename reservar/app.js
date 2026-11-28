@@ -48,7 +48,7 @@ function galleryRender() {
     btn.setAttribute('aria-pressed',String(selected));
   });
   $('galleryPhoto').alt=`${galleryLabels[key]}, foto ${photo} de 2, cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
-  $('galleryCaption').textContent=`${galleryLabels[key]} · foto ${photo} de 2 · ${galleryIndex+1} de ${galleryPhotoCount}`;
+  $('galleryCaption').textContent=`${galleryLabels[key]} · foto ${photo} de ${galleryPhotosPerSpace}`;
   $('galleryDescription').textContent=galleryDescriptions[galleryUnitId];
   $('galleryTitle').textContent=`Cabaña ${galleryUnitId==='zen'?'Zen':'Rustic'}`;
 }
