@@ -378,14 +378,28 @@ function calendarStateFor(unit,iso){
   return{cls:'free',note:'Libre'};
 }
 
+// Tarifa base de una noche para 2 huéspedes; usa las mismas reglas que calc() y el motor.
+function calendarNightBaseRate(iso){
+  const r=rateForDate(iso);
+  if(!r) return null;
+  const day=new Date(iso+'T12:00:00').getDay();
+  const value=[0,5,6].includes(day) ? Number(r.weekend_package)/2 : Number(r.weekday_rate);
+  return Number.isFinite(value) && value>=0 ? value : null;
+}
+function calendarPriceLabel(iso){
+  const rate=calendarNightBaseRate(iso);
+  return rate===null?'':ARS(rate);
+}
 function dualCalendarSlot(unit,iso){
   const s=calendarStateFor(unit,iso);
   const code=unit==='rustic'?'R':'Z';
   const name=unit==='rustic'?'Rustic':'Zen';
   const compact=s.note==='Late checkout'?'Late':s.note;
-  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${s.note}">
+  const price=calendarPriceLabel(iso);
+  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${s.note}${price?' · Tarifa base por noche: '+price:''}">
     <span class="dual-code">${code}</span>
     <span class="dual-text">${compact}</span>
+    ${price?`<span class="calendar-night-price dual-price" aria-label="Tarifa base de ${name}: ${price}">${price}</span>`:''}
   </div>`;
 }
 
@@ -426,9 +440,11 @@ function renderCalendar(){
     const cls=s.cls==='free'?'':s.cls;
     const note=s.cls==='free'?'':s.note;
 
-    html+=`<div class="day ${cls}" title="${note}">
+    const price=calendarPriceLabel(iso);
+    html+=`<div class="day ${cls}" title="${note}${price?' · Tarifa base por noche: '+price:''}">
       <strong>${d}</strong>
       <div class="day-note small">${note}</div>
+      ${price?`<div class="calendar-night-price" aria-label="Tarifa base por noche: ${price}">${price}</div>`:''}
     </div>`;
   }
 
