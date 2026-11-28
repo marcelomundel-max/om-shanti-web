@@ -138,7 +138,7 @@ html{
     font-size:11px;font-weight:800;line-height:1.15;text-align:right;
     font-variant-numeric:tabular-nums;white-space:nowrap;
   }
-  #calendar .calendar-both .day-both{min-height:101px;padding-bottom:7px}
+  #calendar.calendar-both .day-both{min-height:101px;padding-bottom:7px}
   #calendar .dual-slot{min-height:27px;position:relative;padding-right:7px}
   #calendar .dual-slot .calendar-night-price{
     display:block;position:static;margin-left:auto;flex:0 0 auto;
