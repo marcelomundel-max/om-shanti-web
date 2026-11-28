@@ -71,7 +71,21 @@
         <span class="eyebrow">DATOS DEL HUÉSPED</span><h2>Completá tu solicitud</h2>
         <div class="field"><label>Nombre y apellido</label><input id="name" placeholder="Nombre completo"></div><br>
         <div class="field"><label>Email</label><input id="email" type="email" placeholder="tu@email.com"></div><br>
-        <div class="field"><label>Teléfono / WhatsApp</label><input id="phone" placeholder="+54 9 ..."></div><br>
+        <div class="field"><label for="phone">Teléfono de contacto / WhatsApp</label>
+          <select id="phoneCountry" aria-label="País del teléfono" style="margin-bottom:8px">
+            <option value="AR" selected>Argentina (+54)</option>
+            <option value="UY">Uruguay (+598)</option>
+            <option value="BR">Brasil (+55)</option>
+            <option value="CL">Chile (+56)</option>
+            <option value="PY">Paraguay (+595)</option>
+            <option value="US">Estados Unidos / Canadá (+1)</option>
+            <option value="ES">España (+34)</option>
+            <option value="OTHER">Otro país (escribí el prefijo +)</option>
+          </select>
+          <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej.: 11 15 1234 5678" aria-describedby="phoneHelp phoneError">
+          <div id="phoneHelp" class="small" style="margin-top:6px">Podés escribir el número local o usar el formato internacional +54 9… No necesitás tener WhatsApp.</div>
+          <div id="phoneError" class="small" role="alert" style="color:#9c2f27;margin-top:5px;display:none"></div>
+        </div><br>
         <div class="field"><label>¿Venís con mascota?</label><select id="pet"><option value="false">No</option><option value="true">Sí</option></select></div><br>
         <div class="field"><label>Observaciones</label><textarea id="notes" placeholder="Horario estimado de llegada, consulta especial, etc."></textarea></div><br>
         <button class="btn primary" id="continueBtn">Continuar</button>
@@ -149,6 +163,7 @@
     <button type="button" id="guideContinue" class="btn primary">Continuar con mi reserva</button>
   </div>
 </div>
-<script src="app.js?v=20261106ux1"></script>
+<script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
+<script src="app.js?v=20261128phone1"></script>
 </body>
 </html>
