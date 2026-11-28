@@ -550,9 +550,55 @@ function selectUnit(id) {
   $('bookingFlow').scrollIntoView({behavior:'smooth'});
 }
 
+// Validación internacional de contacto: normalizar siempre a E.164.
+function parseGuestPhone(){
+  const raw=$('phone').value.trim();
+  const country=$('phoneCountry').value;
+  if(!raw) throw new Error('Ingresá un teléfono de contacto.');
+  if(!/^[+0-9 ()\-./]+$/.test(raw) || (raw.includes('+') && !raw.startsWith('+')) || (raw.match(/\+/g)||[]).length>1)
+    throw new Error('El número solo puede contener cifras, espacios, guiones y un + al comienzo.');
+  if(country==='OTHER' && !raw.startsWith('+'))
+    throw new Error('Para otro país, ingresá el prefijo internacional con +. Ej.: +44…');
+  if(!window.libphonenumber || !window.libphonenumber.parsePhoneNumberFromString){
+    throw new Error('No se pudo cargar la verificación de teléfonos. Actualizá la página e intentá nuevamente.');
+  }
+  const parsed=window.libphonenumber.parsePhoneNumberFromString(raw,country==='OTHER'?undefined:country);
+  if(!parsed || !parsed.isPossible() || !/^\+[1-9][0-9]{7,14}$/.test(parsed.number)){
+    throw new Error('Revisá el prefijo y la cantidad de cifras del teléfono.');
+  }
+  // En Argentina, un teléfono móvil internacional incluye el 9 después del +54.
+  // Los teléfonos fijos siguen siendo válidos como número de contacto.
+  if(parsed.number.startsWith('+54') && !/^\+54(?:9)?[1-9][0-9]{9}$/.test(parsed.number)){
+    throw new Error('Revisá el código de área y el número argentino.');
+  }
+  return parsed.number;
+}
+$('phone').addEventListener('input',()=>{ $('phoneError').style.display='none'; $('phone').removeAttribute('aria-invalid'); });
+$('phoneCountry').addEventListener('change',()=>{
+  const hints={AR:'Ej.: 11 15 1234 5678',UY:'Ej.: 099 123 456',BR:'Ej.: 11 91234 5678',CL:'Ej.: 9 1234 5678',PY:'Ej.: 0981 123456',US:'Ej.: 415 555 2671',ES:'Ej.: 612 345 678',OTHER:'Ej.: +44 7700 900123'};
+  $('phone').placeholder=hints[$('phoneCountry').value];
+  $('phoneError').style.display='none';
+});
+
 $('continueBtn').onclick=async()=>{
   if(!$('name').value.trim()||!$('email').value.trim()||!$('phone').value.trim()) {
     alert('Completá nombre, email y teléfono.'); return;
+  }
+  const email=$('email').value.trim();
+  if(!$('email').checkValidity() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    alert('Revisá el correo electrónico antes de continuar.'); $('email').focus(); return;
+  }
+  let normalizedPhone;
+  try {
+    normalizedPhone=parseGuestPhone();
+    $('phoneError').style.display='none';
+    $('phone').removeAttribute('aria-invalid');
+  } catch(phoneError){
+    $('phoneError').textContent=phoneError.message;
+    $('phoneError').style.display='block';
+    $('phone').setAttribute('aria-invalid','true');
+    $('phone').focus();
+    return;
   }
   if(!selectedUnit || !selectedQuote) return;
 
@@ -563,7 +609,7 @@ $('continueBtn').onclick=async()=>{
       p_unit_id: selectedUnit.id,
       p_guest_name: $('name').value.trim(),
       p_guest_email: $('email').value.trim(),
-      p_guest_phone: $('phone').value.trim(),
+      p_guest_phone: normalizedPhone,
       p_checkin: selectedQuote.checkin,
       p_checkout: selectedQuote.checkout,
       p_guests: selectedQuote.guests,
