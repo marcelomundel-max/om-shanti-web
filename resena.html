@@ -301,7 +301,7 @@
         <form id="reviewForm" action="https://gptevruejeluzmnrfkks.supabase.co/functions/v1/submit-guest-review" method="POST">
           <div class="field">
             <label for="name">Nombre</label>
-            <input id="name" name="nombre" maxlength="120" type="text" autocomplete="name" placeholder="Tu nombre" required>
+            <input id="name" name="nombre" maxlength="120" type="text" autocomplete="given-name" placeholder="Tu nombre de pila" required>
           </div>
 
           <div class="field">
@@ -325,7 +325,7 @@
             <textarea id="review" name="resena" placeholder="Contanos cómo fue tu experiencia en Om Shanti..." required maxlength="1800"></textarea>
           </div>
 
-          <fieldset style="border:0;padding:0;margin:16px 0"><legend>¿Autorizás a Om Shanti a publicar tu reseña en su web y redes sociales usando tu nombre de pila?</legend><div class="consent"><input id="consentYes" name="autoriza_publicacion" type="radio" value="Sí" required><label for="consentYes">Sí, autorizo</label></div><div class="consent"><input id="consentNo" name="autoriza_publicacion" type="radio" value="No" required><label for="consentNo">No autorizo</label></div></fieldset>
+          <input type="hidden" name="autoriza_publicacion" value="Sí"><p style="font-size:14px;line-height:1.5;margin:16px 0">Al enviar tu reseña, autorizás su publicación en nuestra página web junto con tu nombre de pila y calificación. Consultá nuestra <a href="/privacidad/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">política de privacidad</a>.</p>
 
           <div class="honeypot" aria-hidden="true">
             <label>No completar <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
@@ -334,7 +334,7 @@
           <input type="hidden" name="origen" value="Formulario privado web Om Shanti">
           <input type="hidden" name="_subject" value="Nueva reseña de huésped - Om Shanti">
 
-          <button class="submit" id="submitBtn" type="submit">Enviar mi reseña</button>
+          <button class="submit" id="submitBtn" type="submit">Enviar reseña pública</button>
           <div id="status" class="status" role="status" aria-live="polite"></div>
         </form>
       </div>
@@ -410,7 +410,7 @@
         status.className = 'status error';
         status.textContent = 'No pudimos enviar la reseña. Por favor, intentá nuevamente en unos segundos.';
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Enviar mi reseña';
+        submitBtn.textContent = 'Enviar reseña pública';
       }
     });
   })();
