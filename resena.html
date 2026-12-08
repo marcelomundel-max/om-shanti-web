@@ -305,6 +305,10 @@
           </div>
 
           <div class="field">
+            <label for="locality">¿Desde dónde nos visitás?</label>
+            <input id="locality" name="localidad" type="text" minlength="2" maxlength="120" placeholder="Ej.: Morón, Buenos Aires" required>
+          </div>
+          <div class="field">
             <label for="stayDate">Fecha de estadía <span style="font-weight:400;color:#777">(opcional)</span></label>
             <input id="stayDate" name="fecha_estadia" type="date">
           </div>
@@ -325,7 +329,7 @@
             <textarea id="review" name="resena" placeholder="Contanos cómo fue tu experiencia en Om Shanti..." required maxlength="1800"></textarea>
           </div>
 
-          <input type="hidden" name="autoriza_publicacion" value="Sí"><p style="font-size:14px;line-height:1.5;margin:16px 0">Al enviar tu reseña, autorizás su publicación en nuestra página web junto con tu nombre de pila y calificación. Consultá nuestra <a href="/privacidad/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">política de privacidad</a>.</p>
+          <input type="hidden" name="autoriza_publicacion" value="Sí"><p style="font-size:14px;line-height:1.5;margin:16px 0">Al enviar tu reseña, autorizás su publicación en nuestra página web junto con tu nombre de pila, localidad y calificación. Consultá nuestra <a href="/privacidad/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">política de privacidad</a>.</p>
 
           <div class="honeypot" aria-hidden="true">
             <label>No completar <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
