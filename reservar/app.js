@@ -458,6 +458,18 @@ async function init() {
   d.setDate(d.getDate()+7);
   $('checkin').value = d.toISOString().slice(0,10);
   setCheckoutDayAfterCheckin();
+  // Restore only the search fields when returning from the public website.
+  const resume = new URLSearchParams(location.search);
+  if (resume.get('resume') === '1') {
+    const a = resume.get('checkin') || '', b = resume.get('checkout') || '', g = resume.get('guests') || '';
+    const validDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
+    if (validDate(a) && validDate(b) && b > a) {
+      $('checkin').value = a;
+      setCheckoutDayAfterCheckin();
+      $('checkout').value = b;
+    }
+    if (/^[1-4]$/.test(g)) $('guests').value = g;
+  }
 }
 
 function isoAddDays(iso, days) {
