@@ -31,12 +31,18 @@
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
   })(window,document,"clarity","script","yx5q1npzwo");
 </script>
+<style>
+.discover-home{display:flex;flex-direction:column;align-items:center;gap:4px;width:fit-content;max-width:100%;padding:12px 20px;background:#995139;color:#fff;text-decoration:none;border-radius:12px;text-align:center;margin:12px 0 20px;line-height:1.3}
+.discover-home span,.discover-home small{font-size:12px}.discover-home strong{font-size:16px}.discover-home:hover{background:#82432f}.discover-home:focus-visible{outline:3px solid white;outline-offset:3px}
+.hero .shell{padding-bottom:54px;padding-top:24px}
+@media(max-width:560px){.hero .shell{padding-bottom:42px;padding-top:18px}.hero .discover-home{width:100%;margin:10px 0 0;padding:10px 8px}.search-card .search-grid{grid-template-columns:minmax(0,1fr);gap:10px}.search-card .search-grid>.field{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);align-items:center;gap:8px}.search-card .search-grid>.field label{margin:0}.search-card .search-grid>.field input,.search-card .search-grid>.field select{min-width:0;width:100%;min-height:44px;padding:9px 7px;font-size:16px}}
+</style>
 </head>
 <body>
 <header class="topbar">
   <div class="shell">
     <a class="brand" href="/">OM SHANTI<small>CABAÑAS EN TIGRE</small></a>
-    <a class="back-home" href="/">← Conocer Om Shanti</a><span id="connText" class="sr-only" aria-live="polite">Conectando…</span>
+    <span id="connText" class="sr-only" aria-live="polite">Conectando…</span>
   </div>
 </header>
 <section class="hero">
@@ -44,14 +50,15 @@
     <span class="eyebrow">RESERVAS ONLINE</span>
     <h1>Elegí tu fecha.<br>El resto empieza acá.</h1>
     <p>Consultá disponibilidad en tiempo real y reservá tu estadía en Om Shanti.</p>
+    <a id="discoverHome" class="discover-home" href="/?from=booking" target="_blank" rel="noopener"><span>¿Todavía no nos conocés?</span><strong>Descubrí nuestras cabañas ↗</strong><small>Fotos · Servicios · Ubicación · Alrededores</small></a>
   </div>
 </section>
 <main class="shell engine">
 <section class="card search-card">
   <div class="search-grid">
-    <div class="field"><label>Ingreso</label><input type="date" id="checkin"></div>
-    <div class="field"><label>Salida</label><input type="date" id="checkout"></div>
-    <div class="field"><label>Huéspedes</label><select id="guests">
+    <div class="field"><label for="checkin">Ingreso</label><input type="date" id="checkin"></div>
+    <div class="field"><label for="checkout">Salida</label><input type="date" id="checkout"></div>
+    <div class="field"><label for="guests">Huéspedes</label><select id="guests">
       <option value="1">1 huésped</option><option value="2" selected>2 huéspedes</option>
       <option value="3">3 huéspedes</option><option value="4">4 huéspedes</option>
     </select></div>
@@ -178,6 +185,19 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
-<script src="app.js?v=20261128gallery3"></script>
+<script src="app.js?v=20261208return1"></script>
+<script>
+(function(){
+ const link=document.getElementById('discoverHome');
+ function refresh(){
+ const url=new URL('/',location.origin);url.searchParams.set('from','booking');
+ for(const k of ['checkin','checkout','guests']){const el=document.getElementById(k);if(el&&el.value)url.searchParams.set(k,el.value);}
+ link.href=url.href;
+ }
+ link.addEventListener('click',refresh);
+ link.addEventListener('focus',refresh);
+ for(const k of ['checkin','checkout','guests'])document.getElementById(k).addEventListener('change',refresh);
+})();
+</script>
 </body>
 </html>
