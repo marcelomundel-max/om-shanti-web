@@ -171,7 +171,7 @@ function startAutoRefresh(){
   },15000);
 }
 function stopAutoRefresh(){if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}}
-function renderAll(){renderStats();renderRows();renderCalendar();renderBlocks();renderRates();renderStayDiscounts();renderSummary()}
+function renderAll(){void loadGuestReviews();renderStats();renderRows();renderCalendar();renderBlocks();renderRates();renderStayDiscounts();renderSummary()}
 function renderStats(){
   $('stPending').textContent=bookings.filter(x=>x.status==='pending'&&x.proof_path).length;
   $('stConfirmed').textContent=bookings.filter(x=>x.status==='confirmed').length;
@@ -660,7 +660,7 @@ if($('saveRatePeriod'))$('saveRatePeriod').onclick=async()=>{
   }
 };
 
-document.querySelectorAll('.sidebtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sidebtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));$(b.dataset.section).classList.add('active')});
+document.querySelectorAll('.sidebtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sidebtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));$(b.dataset.section).classList.add('active');if(b.dataset.section==='resenas')void loadGuestReviews()});
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&token)loadAll({silent:true});});
 window.addEventListener('focus',()=>{if(token)loadAll({silent:true});});
@@ -675,3 +675,24 @@ window.editStayDiscount=id=>{const d=stayDiscounts.find(x=>Number(x.id)===id);if
 window.deleteStayDiscount=async id=>{if(!confirm('¿Eliminar esta promoción? Las reservas existentes conservarán su precio.'))return;try{await rest('stay_discounts?id=eq.'+id,{method:'DELETE'});await loadAll();}catch(e){alert('No se pudo eliminar: '+e.message)}};
 $('sdCancel').onclick=resetStayDiscountForm;
 $('sdSave').onclick=async()=>{const d={label:$('sdLabel').value.trim(),minimum_nights:Number($('sdNights').value),discount_percent:Number($('sdPercent').value),start_date:$('sdStart').value,end_date:$('sdEnd').value,active:$('sdActive').checked};if(!d.label||!Number.isInteger(d.minimum_nights)||d.minimum_nights<1||d.minimum_nights>365||!Number.isFinite(d.discount_percent)||d.discount_percent<=0||d.discount_percent>=100||!d.start_date||!d.end_date||d.end_date<d.start_date){$('sdMsg').textContent='Revisá los datos y fechas.';return;}const btn=$('sdSave');btn.disabled=true;try{await rest(editingStayDiscountId?'stay_discounts?id=eq.'+editingStayDiscountId:'stay_discounts',{method:editingStayDiscountId?'PATCH':'POST',body:JSON.stringify(d)});resetStayDiscountForm();await loadAll();}catch(e){$('sdMsg').textContent='Error: '+e.message;}finally{btn.disabled=false;}};
+
+async function loadGuestReviews(){
+ const list=$('guestReviewList');if(!list||!token)return;
+ try{
+ const rows=await rest('guest_reviews?select=*&order=received_at.desc');
+ const pending=rows.filter(r=>r.publication_consent===true&&!r.approved).length;
+ $('guestReviewNav').textContent='Reseñas'+(pending?' ('+pending+')':'');
+ $('guestReviewStats').textContent=rows.length+' recibidas · '+rows.filter(r=>r.approved).length+' aprobadas · '+pending+' pendientes · '+rows.filter(r=>r.publication_consent!==true).length+' sin autorización';
+ list.replaceChildren();
+ for(const r of rows){
+ const card=document.createElement('div');card.className='rate-period-item';
+ const title=document.createElement('strong');title.textContent=r.guest_name+' · '+'★'.repeat(r.rating);
+ const date=document.createElement('div');date.textContent='Recibida: '+r.received_at.slice(0,10);
+ const comment=document.createElement('p');comment.textContent=r.comment;comment.style.whiteSpace='pre-wrap';
+ const status=document.createElement('div');status.textContent=r.approved?'Aprobada':r.publication_consent===true?'Pendiente de aprobación':'Sin autorización de publicación';
+ card.append(title,date,comment,status);
+ if(r.publication_consent===true){const btn=document.createElement('button');btn.className='btn '+(r.approved?'secondary':'primary');btn.textContent=r.approved?'Retirar publicación':'Aprobar y publicar';btn.onclick=async()=>{btn.disabled=true;try{const changed=await rest('guest_reviews?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',body:JSON.stringify({approved:!r.approved})});if(!changed?.length)throw new Error('No se actualizó la reseña');await loadGuestReviews();}catch(e){alert(e.message);btn.disabled=false;}};card.append(btn);}
+ list.append(card);
+ }
+ }catch(e){list.textContent='No se pudieron cargar las reseñas: '+e.message;}
+}
