@@ -684,9 +684,12 @@ async function loadGuestReviews(){
  $('guestReviewNav').textContent='Reseñas'+(pending?' ('+pending+')':'');
  $('guestReviewStats').textContent=rows.length+' recibidas · '+rows.filter(r=>r.approved).length+' aprobadas · '+pending+' pendientes · '+rows.filter(r=>r.publication_consent!==true).length+' sin autorización';
  list.replaceChildren();
+ const places=new Map();let known=0;
+ for(const r of rows){if(!r.locality)continue;known++;let key=r.locality.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');if(['caba','capital federal','ciudad autonoma de buenos aires','ciudad de buenos aires'].includes(key))key='caba';const item=places.get(key)||{name:key==='caba'?'CABA':r.locality,count:0};item.count++;places.set(key,item);}
+ const geo=document.createElement('div');geo.className='rate-period-item';const heading=document.createElement('strong');heading.textContent='Procedencia de huéspedes · '+known+' de '+rows.length+' reseñas con localidad';geo.append(heading);for(const item of [...places.values()].sort((a,b)=>b.count-a.count)){const line=document.createElement('div');line.textContent=item.name+' · '+item.count+' ('+Math.round(item.count/known*100)+'%)';geo.append(line);}list.append(geo);
  for(const r of rows){
  const card=document.createElement('div');card.className='rate-period-item';
- const title=document.createElement('strong');title.textContent=r.guest_name+' · '+'★'.repeat(r.rating);
+ const title=document.createElement('strong');title.textContent=r.guest_name+(r.locality?' · '+r.locality:'')+' · '+'★'.repeat(r.rating);
  const date=document.createElement('div');date.textContent='Recibida: '+r.received_at.slice(0,10);
  const comment=document.createElement('p');comment.textContent=r.comment;comment.style.whiteSpace='pre-wrap';
  const status=document.createElement('div');status.textContent=r.approved?'Aprobada':r.publication_consent===true?'Pendiente de aprobación':'Sin autorización de publicación';
