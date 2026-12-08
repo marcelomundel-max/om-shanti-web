@@ -361,4 +361,22 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
  function end(e){pointers.delete(e.pointerId);prevDistance=null;prevCenter=null;}vp.addEventListener('pointerup',end);vp.addEventListener('pointercancel',end);vp.addEventListener('lostpointercapture',end);window.addEventListener('resize',()=>{if(!modal.hidden)render();});
 })();
 </script>
+<script>
+(function(){
+ const q=new URLSearchParams(location.search);
+ if(q.get('from')!=='booking')return;
+ const back=new URL('/reservar/',location.origin);
+ back.searchParams.set('resume','1');
+ for(const k of ['checkin','checkout','guests'])if(q.has(k))back.searchParams.set(k,q.get(k));
+ document.querySelectorAll('a[data-cta-type="booking"][href="/reservar/"]').forEach(a=>{
+ a.href=back.href;
+ a.textContent='← Continuar mi reserva';
+ a.addEventListener('click',function(e){
+ if(window.opener&&!window.opener.closed){
+ try{if(window.opener.location.origin===location.origin&&window.opener.location.pathname==='/reservar/'){window.opener.focus();window.close();if(window.closed)e.preventDefault();}}catch(err){}
+ }
+ });
+ });
+})();
+</script>
 </body></html>
