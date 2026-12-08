@@ -370,7 +370,7 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
  for(const k of ['checkin','checkout','guests'])if(q.has(k))back.searchParams.set(k,q.get(k));
  document.querySelectorAll('a[data-cta-type="booking"][href="/reservar/"]').forEach(a=>{
  a.href=back.href;
- a.textContent='← Continuar mi reserva';
+ if(['nav','floating'].includes(a.dataset.ctaLocation)) a.textContent='← Continuar mi reserva';
  a.addEventListener('click',function(e){
  if(window.opener&&!window.opener.closed){
  try{if(window.opener.location.origin===location.origin&&window.opener.location.pathname==='/reservar/'){window.opener.focus();window.close();if(window.closed)e.preventDefault();}}catch(err){}
