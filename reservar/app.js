@@ -657,6 +657,54 @@ $('continueBtn').onclick=async()=>{
     if(createError) throw new Error(createError.message);
 
     currentPreBooking = result;
+        // Meta CAPI - captura de atribucion
+    if (
+      result.payment_recovery_token &&
+      result.booking_id &&
+      document.getElementById('metaMarketingConsent')?.checked
+    ) {
+      void (async () => {
+        try {
+          function getMetaCookie(name) {
+            const cookie = document.cookie
+              .split('; ')
+              .find(item => item.startsWith(name + '='));
+
+            return cookie
+              ? decodeURIComponent(cookie.slice(name.length + 1))
+              : null;
+          }
+
+          const fbp = getMetaCookie('_fbp');
+          const fbc = getMetaCookie('_fbc');
+
+          if (!fbp && !fbc) return;
+
+          await fetch(
+            SUPABASE_URL + '/functions/v1/om-meta-capi',
+            {
+              method: 'POST',
+              headers: {
+                apikey: SUPABASE_KEY,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                action: 'capture',
+                booking_id: result.booking_id,
+                recovery_token: result.payment_recovery_token,
+                marketing_consent: true,
+                fbp: fbp,
+                fbc: fbc
+              }),
+              keepalive: true,
+              signal: AbortSignal.timeout(5000)
+            }
+          );
+        } catch {
+          // La medicion nunca interrumpe la reserva.
+        }
+      })();
+    }
     // Analytics is best-effort; a tracking failure must not stop the booking.
     if(result.payment_recovery_token && typeof window.omBookingAnalyticsIdentity==='function'){
       void (async()=>{
