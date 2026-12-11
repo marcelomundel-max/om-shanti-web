@@ -37,6 +37,19 @@
 .hero .shell{padding-bottom:54px;padding-top:24px}
 @media(max-width:560px){.hero .shell{padding-bottom:42px;padding-top:18px}.hero .discover-home{width:100%;margin:10px 0 0;padding:10px 8px}.search-card .search-grid{grid-template-columns:minmax(0,1fr);gap:10px}.search-card .search-grid>.field{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);align-items:center;gap:8px}.search-card .search-grid>.field label{margin:0}.search-card .search-grid>.field input,.search-card .search-grid>.field select{min-width:0;width:100%;min-height:44px;padding:9px 7px;font-size:16px}}
 </style>
+<style>
+/* Galería móvil: área táctil de 48 px, círculo visible original de 38 px. */
+@media (max-width: 768px), (pointer: coarse) {
+  .gallery-photo-wrap .gallery-arrow {
+    width:48px;height:48px;left:3px;padding:0;
+    display:grid;place-items:center;
+    background:radial-gradient(circle,rgba(255,255,255,.9) 0 19px,transparent 19.5px);
+    touch-action:manipulation;
+  }
+  .gallery-photo-wrap #galleryNext {left:auto;right:3px}
+}
+.gallery-photo-wrap #galleryPhoto {touch-action:pan-y pinch-zoom;}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -197,6 +210,30 @@
  link.addEventListener('click',refresh);
  link.addEventListener('focus',refresh);
  for(const k of ['checkin','checkout','guests'])document.getElementById(k).addEventListener('change',refresh);
+})();
+</script>
+<script>
+/* Deslizamiento horizontal sobre la fotografía; conserva el scroll vertical y el zoom. */
+(function(){
+  const photo=document.getElementById('galleryPhoto');
+  const modal=document.getElementById('galleryModal');
+  let start=null;
+  photo.addEventListener('touchstart',function(e){
+    start=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier}:null;
+  },{passive:true});
+  photo.addEventListener('touchmove',function(e){
+    if(e.touches.length!==1)start=null;
+  },{passive:true});
+  photo.addEventListener('touchcancel',function(){start=null;},{passive:true});
+  photo.addEventListener('touchend',function(e){
+    const origin=start;start=null;
+    if(!origin||e.touches.length||!modal.classList.contains('open'))return;
+    const end=Array.from(e.changedTouches).find(t=>t.identifier===origin.id);
+    if(!end)return;
+    const dx=end.clientX-origin.x,dy=end.clientY-origin.y;
+    if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy))return;
+    document.getElementById(dx<0?'galleryNext':'galleryPrev').click();
+  },{passive:true});
 })();
 </script>
 </body>
