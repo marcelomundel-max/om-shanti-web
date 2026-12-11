@@ -657,11 +657,13 @@ $('continueBtn').onclick=async()=>{
     if(createError) throw new Error(createError.message);
 
     currentPreBooking = result;
-        // Meta CAPI - captura de atribucion
+        // Meta CAPI - captura de atribucion; requiere autorizacion publicitaria verificable.
+    // Sin una fuente de autorizacion configurada no se captura por defecto.
     if (
       result.payment_recovery_token &&
       result.booking_id &&
-      document.getElementById('metaMarketingConsent')?.checked
+      navigator.globalPrivacyControl !== true &&
+      window.omMetaPurchaseConsent?.() === true
     ) {
       void (async () => {
         try {
