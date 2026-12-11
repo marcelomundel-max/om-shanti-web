@@ -43,6 +43,16 @@
     if(!enabled)return;
     try{window.gtag('event',name,{...params,page_location:safeLocation.href,page_referrer:referrer});}catch(e){}
   };
+  window.omBookingAnalyticsIdentity=async function(){
+    if(!enabled||window['ga-disable-'+measurementId])return null;
+    const get=(field)=>new Promise(resolve=>{
+      const timer=setTimeout(()=>resolve(null),700);
+      try{window.gtag('get',measurementId,field,value=>{clearTimeout(timer);resolve(value??null);});}
+      catch(e){clearTimeout(timer);resolve(null);}
+    });
+    const [client_id,session_id]=await Promise.all([get('client_id'),get('session_id')]);
+    return typeof client_id==='string'&&/^\d{1,20}\.\d{1,20}$/.test(client_id)?{client_id,session_id}:null;
+  };
   function enable(){
     if(enabled)return;
     enabled=true;
@@ -250,7 +260,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
-<script src="app.js?v=20261210analytics1"></script>
+<script src="app.js?v=20261210purchase1"></script>
 <script>
 (function(){
  const link=document.getElementById('discoverHome');
