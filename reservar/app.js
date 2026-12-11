@@ -278,7 +278,7 @@ async function triggerBookingEmail(bookingId, event, emailToken = null, recovery
 }
 
 async function restorePendingBookingFromUrl() {
-  const token = new URLSearchParams(window.location.search).get('token');
+  const token = typeof window.omBookingRecoveryToken==='function' ? window.omBookingRecoveryToken() : new URLSearchParams(window.location.search).get('token');
   if(!token) return false;
 
   $('searchMessage').innerHTML = '<div class="notice">Recuperando tu reserva pendiente…</div>';
@@ -546,6 +546,7 @@ $('searchBtn').onclick = async () => {
     }
 
     availableGalleryUnits = new Set((data || []).filter(x => x.available).map(x => x.unit_id));
+    window.omBookingAnalytics?.('search_availability',{available_units:availableGalleryUnits.size,nights:est.nights});
     $('unitList').innerHTML=(config.units||[]).map(u=>{
       const av=data.find(x=>x.unit_id===u.id), ok=av&&av.available;
       return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">estimado</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}</div></article>`;
@@ -567,6 +568,7 @@ $('searchBtn').onclick = async () => {
 function selectUnit(id) {
   selectedUnit=config.units.find(u=>u.id===id);
   if(typeof window.fbq === 'function') window.fbq('track', 'InitiateCheckout', {content_category:'alojamiento',currency:'ARS'});
+  window.omBookingAnalytics?.('begin_checkout',{currency:'ARS',value:Number(selectedQuote?.total||0),items:[{item_id:String(id),item_name:selectedUnit.name,quantity:1}]});
   $('summaryUnit').textContent=selectedUnit.name;
   renderSummary();
   $('checkoutPhotoWrap').classList.add('hidden');
@@ -655,10 +657,12 @@ $('continueBtn').onclick=async()=>{
     if(createError) throw new Error(createError.message);
 
     currentPreBooking = result;
+    window.omBookingAnalytics?.('booking_request_created',{currency:'ARS',value:Number(result.total_amount||0)});
 
     if(result.payment_recovery_token) {
       const recoveryUrl = `${window.location.pathname}?token=${encodeURIComponent(result.payment_recovery_token)}`;
-      window.history.replaceState(null, '', recoveryUrl);
+      if(typeof window.omSetBookingRecoveryToken==='function') window.omSetBookingRecoveryToken(result.payment_recovery_token);
+      else window.history.replaceState(null, '', recoveryUrl);
 
       try {
         await triggerBookingEmail(
@@ -717,6 +721,7 @@ $('submitBtn').onclick = async () => {
   try {
     const emailToken = crypto.randomUUID();
     await uploadProof(currentPreBooking.booking_id, proof, emailToken);
+    window.omBookingAnalytics?.('payment_receipt_submitted',{booking_status:'pending_verification'});
 
     // El email se dispara recién cuando ya recibimos el comprobante.
     // Desde este momento la reserva queda pendiente de verificación, sin vencimiento automático.
@@ -727,7 +732,8 @@ $('submitBtn').onclick = async () => {
     }
 
     $('bookingId').textContent = currentPreBooking.booking_id;
-    window.history.replaceState(null, '', window.location.pathname);
+    if(typeof window.omClearBookingRecoveryToken==='function') window.omClearBookingRecoveryToken();
+    else window.history.replaceState(null, '', window.location.pathname);
     if(paymentCountdownInterval) clearInterval(paymentCountdownInterval);
     $('bookingFlow').classList.remove('payment-active');
     $('checkoutPhotoWrap').classList.add('hidden');
