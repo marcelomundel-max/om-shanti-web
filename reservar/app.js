@@ -657,6 +657,20 @@ $('continueBtn').onclick=async()=>{
     if(createError) throw new Error(createError.message);
 
     currentPreBooking = result;
+    // Analytics is best-effort; a tracking failure must not stop the booking.
+    if(result.payment_recovery_token && typeof window.omBookingAnalyticsIdentity==='function'){
+      void (async()=>{
+        try{
+          const identity=await window.omBookingAnalyticsIdentity();
+          if(!identity)return;
+          await fetch(SUPABASE_URL+'/functions/v1/om-ga4-booking',{
+            method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({action:'capture',booking_id:result.booking_id,recovery_token:result.payment_recovery_token,...identity}),
+            signal:AbortSignal.timeout(5000)
+          });
+        }catch(e){}
+      })();
+    }
     window.omBookingAnalytics?.('booking_request_created',{currency:'ARS',value:Number(result.total_amount||0)});
 
     if(result.payment_recovery_token) {
