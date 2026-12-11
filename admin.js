@@ -256,10 +256,25 @@ function emailEventForStatus(status){
 }
 
 async function insertHistory(booking_id,event,detail=''){await rest('rpc/add_admin_booking_history',{method:'POST',body:JSON.stringify({p_booking_id:booking_id,p_event:event,p_detail:detail})})}
+// GA4: send only after the database confirms the booking. Analytics must never block the reservation.
+async function sendConfirmedBookingAnalytics(bookingId){
+  try{
+    const r=await fetch(`${SUPABASE_URL}/functions/v1/om-ga4-booking`,{
+      method:'POST',
+      headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+      body:JSON.stringify({action:'send',booking_id:bookingId}),
+      signal:AbortSignal.timeout(18000)
+    });
+    if(!r.ok)console.warn('GA4: conversión pendiente de envío.');
+  }catch(e){console.warn('GA4: conversión pendiente de envío.');}
+}
 async function patchBooking(fields,event,detail=''){
   try{
     const bookingId=current.id;
-    await rest(`bookings?id=eq.${bookingId}`,{method:'PATCH',body:JSON.stringify(fields)});
+    const savedBooking=await rest(`bookings?id=eq.${bookingId}`,{method:'PATCH',body:JSON.stringify(fields)});
+    if(fields.status==='confirmed' && Array.isArray(savedBooking) && savedBooking.some(b=>b.id===bookingId && b.status==='confirmed')){
+      void sendConfirmedBookingAnalytics(bookingId);
+    }
     await insertHistory(bookingId,event,detail);
 
     // V5.4: si cambió a un estado que tiene correo asociado,
