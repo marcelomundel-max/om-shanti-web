@@ -10,6 +10,72 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261128gallery1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Recuperación privada y analítica opcional del motor -->
+<script>
+(function(){
+  let recoveryToken=null;
+  const url=new URL(location.href);
+  const incoming=url.searchParams.get('token');
+  const state=history.state||{};
+  recoveryToken=incoming||state.omBookingRecoveryToken||null;
+  if(url.searchParams.has('token')){
+    url.searchParams.delete('token');
+    history.replaceState({...state,omBookingRecoveryToken:recoveryToken},'',url.pathname+url.search+url.hash);
+  }
+  window.omBookingRecoveryToken=()=>recoveryToken;
+  window.omSetBookingRecoveryToken=(token)=>{
+    recoveryToken=token;
+    history.replaceState({...history.state,omBookingRecoveryToken:token},'',location.pathname);
+  };
+  window.omClearBookingRecoveryToken=()=>{
+    recoveryToken=null;
+    const next={...history.state};delete next.omBookingRecoveryToken;
+    history.replaceState(next,'',location.pathname);
+  };
+  const measurementId='G-0BV3BNHG4C';
+  let enabled=false;
+  const safeLocation=new URL(location.origin+location.pathname);
+  const permitted=['utm_source','utm_medium','utm_campaign','utm_id','utm_content','utm_term','gclid','gbraid','wbraid','fbclid'];
+  for(const key of permitted){const v=url.searchParams.get(key);if(v)safeLocation.searchParams.set(key,v);}
+  let referrer='';
+  try{if(document.referrer){const ref=new URL(document.referrer);referrer=ref.origin+ref.pathname;}}catch(e){}
+  window.omBookingAnalytics=function(name,params){
+    if(!enabled)return;
+    try{window.gtag('event',name,{...params,page_location:safeLocation.href,page_referrer:referrer});}catch(e){}
+  };
+  function enable(){
+    if(enabled)return;
+    enabled=true;
+    window['ga-disable-'+measurementId]=false;
+    if(typeof window.gtag==='function'){window.gtag('consent','update',{analytics_storage:'granted'});return;}
+    window.dataLayer=window.dataLayer||[];
+    window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
+    window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+    window.gtag('js',new Date());
+    window.gtag('config',measurementId,{page_location:safeLocation.href,page_referrer:referrer,allow_google_signals:false,allow_ad_personalization_signals:false});
+    const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+measurementId;document.head.appendChild(s);
+  }
+  let preference=null;try{preference=localStorage.getItem('om_booking_analytics_v1');}catch(e){}
+  if(preference==='yes')enable();
+  function showChoice(){
+    const panel=document.getElementById('omAnalyticsChoice');
+    if(!panel)return;
+    panel.hidden=false;
+    panel.querySelectorAll('[data-analytics-choice]').forEach(btn=>btn.onclick=()=>{
+      const choice=btn.dataset.analyticsChoice;
+      try{localStorage.setItem('om_booking_analytics_v1',choice);}catch(e){}
+      if(choice==='yes')enable();
+      else if(enabled){enabled=false;window.gtag('consent','update',{analytics_storage:'denied'});window['ga-disable-'+measurementId]=true;}
+      panel.hidden=true;
+    });
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(preference!=='yes'&&preference!=='no')showChoice();
+    const link=document.getElementById('omAnalyticsSettings');if(link)link.onclick=showChoice;
+  });
+})();
+</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- Meta Pixel: mismo conjunto de datos que la web principal de Om Shanti -->
 <script>
   !function(f,b,e,v,n,t,s)
@@ -168,7 +234,12 @@
   </div>
 </section>
 </main>
-<footer class="footer"><div class="shell"><strong>OM SHANTI · TIGRE</strong><p>Reservas online · Om Shanti</p><p style="font-size:13px;opacity:.85"><a href="/terminos/" style="color:inherit">Términos y Condiciones</a> · <a href="/privacidad/" style="color:inherit">Política de Privacidad</a></p></div></footer>
+<footer class="footer"><div class="shell"><strong>OM SHANTI · TIGRE</strong><p>Reservas online · Om Shanti</p><p style="font-size:13px;opacity:.85"><a href="/terminos/" style="color:inherit">Términos y Condiciones</a> · <a href="/privacidad/" style="color:inherit">Política de Privacidad</a></p></div><button type="button" id="omAnalyticsSettings" style="background:none;border:0;text-decoration:underline;color:inherit;cursor:pointer">Preferencias de medición</button></footer>
+<div id="omAnalyticsChoice" hidden style="padding:12px 16px;background:#f2efe7;color:#263729;font-size:13px;text-align:center;border-top:1px solid #dcd8cc" role="region" aria-label="Preferencias de medición">
+  <p>¿Nos permitís medir de forma estadística el uso del motor de reservas con Google Analytics? Tu decisión no afecta la reserva. <a href="/privacidad/">Privacidad</a>.</p>
+  <button type="button" class="btn primary" data-analytics-choice="yes">Aceptar medición</button>
+  <button type="button" class="btn ghost" data-analytics-choice="no">No, gracias</button>
+</div>
 
 <div id="galleryModal" class="gallery-overlay" role="dialog" aria-modal="true" aria-label="Fotos de la cabaña" aria-hidden="true">
   <div class="gallery-box">
@@ -198,7 +269,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.17/bundle/libphonenumber-min.js"></script>
-<script src="app.js?v=20261208return1"></script>
+<script src="app.js?v=20261210analytics1"></script>
 <script>
 (function(){
  const link=document.getElementById('discoverHome');
