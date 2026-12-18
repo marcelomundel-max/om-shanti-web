@@ -205,9 +205,9 @@ function renderSummary() {
     ${selectedQuote.extra ? `<div class="summary-row"><span>Huéspedes adicionales</span><strong>${ARS(selectedQuote.extra)}</strong></div>` : ''}
     ${selectedQuote.lateCheckout ? `<div class="summary-row"><span>Late checkout</span><strong>${ARS(selectedQuote.lateCheckoutAmount)}</strong></div>` : ''}
     ${selectedQuote.discountAmount>0 ? `<div class="summary-row"><span>Subtotal</span><strong>${ARS(selectedQuote.originalAmount)}</strong></div><div class="summary-row"><span>Descuento por estadía (${selectedQuote.discountPercent}%)</span><strong>−${ARS(selectedQuote.discountAmount)}</strong></div>` : ''}
-    <div class="summary-row total"><span>Total estimado</span><span>${ARS(selectedQuote.total)}</span></div>
-    <div class="deposit">Seña estimada (${depositPercent}%)<strong>${ARS(selectedQuote.deposit)}</strong></div>
-    <p class="small">El importe final de la seña se confirma al continuar con la reserva.</p>`;
+    <div class="summary-row total"><span>Precio final</span><span>${ARS(selectedQuote.total)}</span></div>
+    <div class="deposit">Seña para reservar (${depositPercent}%)<strong>${ARS(selectedQuote.deposit)}</strong></div>
+    <div class="summary-row"><span>Saldo restante</span><strong>${ARS(selectedQuote.total - selectedQuote.deposit)}</strong></div><p class="small">Precio final, sin cargos adicionales.</p>`;
 }
 
 
@@ -549,7 +549,7 @@ $('searchBtn').onclick = async () => {
     window.omBookingAnalytics?.('search_availability',{available_units:availableGalleryUnits.size,nights:est.nights});
     $('unitList').innerHTML=(config.units||[]).map(u=>{
       const av=data.find(x=>x.unit_id===u.id), ok=av&&av.available;
-      return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">estimado</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}</div></article>`;
+      return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">Total de la estadía</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}</div></article>`;
     }).join('');
 
     $('availability').classList.remove('hidden');
@@ -737,6 +737,8 @@ $('continueBtn').onclick=async()=>{
       }
     }
 
+    const previousTotal = Number(selectedQuote.total);
+    const previousDeposit = Number(selectedQuote.deposit);
     selectedQuote.originalAmount=Number(result.original_amount??result.total_amount);
     selectedQuote.discountPercent=Number(result.discount_percent||0);
     selectedQuote.discountAmount=Number(result.discount_amount||0);
@@ -755,6 +757,9 @@ $('continueBtn').onclick=async()=>{
     $('formStage').classList.add('hidden');
     $('paymentStage').classList.remove('hidden');
     $('step3').classList.add('active');
+    if(previousTotal !== selectedQuote.total || previousDeposit !== selectedQuote.deposit) {
+      alert(`La tarifa se actualizó mientras realizabas la consulta. Total anterior: ${ARS(previousTotal)}. Nuevo total: ${ARS(selectedQuote.total)}. Nueva seña: ${ARS(selectedQuote.deposit)}. Revisá los importes antes de realizar la transferencia. Si preferís no continuar, podés dejar vencer la solicitud sin pagar.`);
+    }
     openPaymentGuide();
   } catch(err) {
     alert('No pudimos reservar temporalmente las fechas: ' + err.message);
