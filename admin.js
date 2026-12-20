@@ -695,6 +695,8 @@ async function loadGuestReviews(){
  const list=$('guestReviewList');if(!list||!token)return;
  try{
  const rows=await rest('guest_reviews?select=*&order=received_at.desc');
+ const suggestions=await rest('guest_review_suggestions?select=review_id,suggestion');
+ const privateByReview=new Map(suggestions.map(s=>[s.review_id,s.suggestion]));
  const pending=rows.filter(r=>r.publication_consent===true&&!r.approved).length;
  $('guestReviewNav').textContent='Reseñas'+(pending?' ('+pending+')':'');
  $('guestReviewStats').textContent=rows.length+' recibidas · '+rows.filter(r=>r.approved).length+' aprobadas · '+pending+' pendientes · '+rows.filter(r=>r.publication_consent!==true).length+' sin autorización';
@@ -709,6 +711,7 @@ async function loadGuestReviews(){
  const comment=document.createElement('p');comment.textContent=r.comment;comment.style.whiteSpace='pre-wrap';
  const status=document.createElement('div');status.textContent=r.approved?'Aprobada':r.publication_consent===true?'Pendiente de aprobación':'Sin autorización de publicación';
  card.append(title,date,comment,status);
+ if(privateByReview.has(r.id)){const privateBox=document.createElement('div');privateBox.style.cssText='border-top:1px solid currentColor;margin-top:12px;padding-top:12px';const privateTitle=document.createElement('strong');privateTitle.textContent='🔒 Sugerencia privada · no se publica';const privateText=document.createElement('p');privateText.textContent=privateByReview.get(r.id);privateText.style.whiteSpace='pre-wrap';privateBox.append(privateTitle,privateText);card.append(privateBox);}
  if(r.publication_consent===true){const btn=document.createElement('button');btn.className='btn '+(r.approved?'secondary':'primary');btn.textContent=r.approved?'Retirar publicación':'Aprobar y publicar';btn.onclick=async()=>{btn.disabled=true;try{const changed=await rest('guest_reviews?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',body:JSON.stringify({approved:!r.approved})});if(!changed?.length)throw new Error('No se actualizó la reseña');await loadGuestReviews();}catch(e){alert(e.message);btn.disabled=false;}};card.append(btn);}
  list.append(card);
  }
