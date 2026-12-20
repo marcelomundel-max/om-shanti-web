@@ -325,11 +325,12 @@
           </div>
 
           <div class="field">
-            <label for="review">Tu reseña</label>
+            <label for="review">Tu reseña pública</label>
             <textarea id="review" name="resena" placeholder="Contanos cómo fue tu experiencia en Om Shanti..." required maxlength="1800"></textarea>
           </div>
 
-          <input type="hidden" name="autoriza_publicacion" value="Sí"><p style="font-size:14px;line-height:1.5;margin:16px 0">Al enviar tu reseña, autorizás su publicación en nuestra página web junto con tu nombre de pila, localidad y calificación. Consultá nuestra <a href="/privacidad/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">política de privacidad</a>.</p>
+          <div class="field" style="border-top:1px solid var(--line);padding-top:18px"><label for="suggestions">🔒 ¿Qué podríamos mejorar? <span style="font-weight:400">(opcional)</span></label><p style="font-size:.82rem;line-height:1.5">Tus sugerencias nos ayudan a seguir mejorando. Este espacio es privado y será leído únicamente por nosotros.</p><textarea id="suggestions" name="sugerencias" maxlength="1800" placeholder="Compartinos tus sugerencias..." style="min-height:100px"></textarea></div>
+          <input type="hidden" name="autoriza_publicacion" value="Sí"><p style="font-size:14px;line-height:1.5;margin:16px 0">Al enviar tu reseña, autorizás la publicación del contenido de «Tu reseña pública» en nuestra página web junto con tu nombre de pila, localidad y calificación. Las sugerencias permanecerán privadas. Consultá nuestra <a href="/privacidad/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">política de privacidad</a>.</p>
 
           <div class="honeypot" aria-hidden="true">
             <label>No completar <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
