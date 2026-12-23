@@ -131,7 +131,7 @@ async function loadAll(options={}){
   const modalWasOpen=$('bookingModal')?.classList.contains('open');
   try{
     [bookings,blocks,history,ratePeriods,stayDiscounts]=await Promise.all([
-      allAdminRows('bookings?select=*&order=created_at.desc,id.desc'),
+      allAdminRows('bookings?select=*&is_internal_test=eq.false&order=created_at.desc,id.desc'),
       rest('blocks?select=*&order=created_at.desc'),
       allAdminRows('booking_history?select=*&order=created_at.desc,id.desc'),
       rest('rate_periods?select=*&order=start_date.asc'),
@@ -139,7 +139,9 @@ async function loadAll(options={}){
     ]);
     const rr=await rest('rates?select=*&id=eq.1');
     rates=rr[0]||null;
-    try{payments=await allAdminRows('booking_payments?select=*&order=paid_on.desc,id.desc');paymentsError='';}catch(e){payments=[];paymentsError='No se pudo cargar el registro de cobros: '+e.message;}
+    const visibleBookingIds=new Set(bookings.map(b=>b.id));
+    history=history.filter(h=>visibleBookingIds.has(h.booking_id));
+    try{payments=(await allAdminRows('booking_payments?select=*&order=paid_on.desc,id.desc')).filter(p=>visibleBookingIds.has(p.booking_id));paymentsError='';}catch(e){payments=[];paymentsError='No se pudo cargar el registro de cobros: '+e.message;}
     renderAll();
     if(currentId){
       current=bookings.find(x=>x.id===currentId)||null;
