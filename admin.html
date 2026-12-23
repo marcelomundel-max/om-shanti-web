@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.2.1</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
+<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.3.0</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
 <style id="force-light-admin">
   :root, html, body { color-scheme: light only !important; }
   html, body { background:#f6f1e7 !important; color:#20251c !important; }
@@ -43,7 +43,7 @@
 </div>
 
 <div id="app" class="hidden">
-<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.2.1</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
+<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.3.0</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
 <div class="layout">
 <aside class="sidebar"><h3>Gestión</h3>
 <button class="sidebtn active" data-section="resumen">Resumen</button>
@@ -140,9 +140,9 @@
 </section>
 <section id="comercial" class="section">
 <div class="topline"><div class="title"><h1>Administración comercial</h1><p class="muted">Reservas por confirmación y cobros por acreditación.</p></div><div class="field"><label for="commercialMonth">Mes</label><input type="month" id="commercialMonth"></div></div>
-<div id="commercialSummary" class="stats"></div><div id="commercialNotice" class="small"></div>
-<div class="card panel" style="margin:16px 0"><h2>Reservas confirmadas en el mes</h2><div class="field" style="max-width:300px"><label>Origen comercial</label><select id="commercialSourceFilter"></select></div><div id="commercialBookings" class="table-card"></div></div>
-<div class="card panel"><h2>Movimientos de dinero del mes</h2><div id="commercialPayments" class="table-card"></div></div>
+<div id="commercialSummary" class="stats" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))"></div><div id="commercialNotice" class="small"></div>
+<div class="card panel" style="margin:16px 0"><h2>Reservas generadas en el mes</h2><div class="field" style="max-width:300px"><label>Origen comercial</label><select id="commercialSourceFilter"></select></div><div id="commercialBookings" class="table-card"></div></div>
+<div class="card panel" style="margin:16px 0"><h2>Cancelaciones del mes</h2><p class="small">Según fecha de cancelación. Las retenciones son ingresos reconocidos por la cancelación, no otro cobro.</p><div id="commercialCancellations" class="table-card"></div></div><div class="card panel"><h2>Movimientos de dinero del mes</h2><div id="commercialPayments" class="table-card"></div></div>
 </section><section id="resenas" class="section"><div class="title"><span class="eyebrow">OPINIONES DE HUÉSPEDES</span><h1>Reseñas</h1><p class="muted" id="guestReviewStats">Cargando…</p></div><div class="card panel"><div id="guestReviewList" class="rate-period-list"></div></div></section></main>
 </div>
 </div>
@@ -157,7 +157,7 @@
 <div class="field"><label for="manualCheckout">Salida *</label><input id="manualCheckout" type="date" required></div>
 <div class="field"><label for="manualGuests">Huéspedes</label><select id="manualGuests"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
 <div class="field"><label for="manualConfirmed">Fecha real de confirmación *</label><input id="manualConfirmed" type="date" required></div>
-<div class="field"><label for="manualChannel">Canal de reserva</label><select id="manualChannel"></select></div>
+<div class="field"><label for="manualStatus">Situación de la reserva</label><select id="manualStatus"><option value="confirmed">Confirmada (también para fechas pasadas)</option><option value="auto">Finalizada si la estadía ya pasó</option></select></div><div class="field"><label for="manualChannel">Canal de reserva</label><select id="manualChannel"></select></div>
 <div class="field"><label for="manualSource">Origen comercial</label><select id="manualSource"></select></div>
 <div class="field"><label for="manualTotal">Valor total acordado (ARS) *</label><input id="manualTotal" type="number" min="0" max="2147483647" step="1" required></div>
 <div class="field"><label for="manualPaid">Importe ya acreditado (ARS)</label><input id="manualPaid" type="number" min="0" max="2147483647" step="1" value="0" required></div>
@@ -168,4 +168,4 @@
 <p class="small">Registrá únicamente importes acreditados. Si la reserva está confirmada pero aún no cobrada, ingresá 0. No se enviarán correos ni conversiones publicitarias.</p>
 <div class="field"><label for="manualNotes">Observaciones (opcional)</label><textarea id="manualNotes" maxlength="1000"></textarea></div>
 <div id="manualMsg" role="status"></div><button class="btn primary" id="saveManualBooking" type="submit" style="margin-top:12px">Guardar reserva</button>
-</form></div></div><script src="admin.js?v=20261223-comercial2"></script></body></html>
+</form></div></div><script src="admin.js?v=20261223-comercial3"></script></body></html>
