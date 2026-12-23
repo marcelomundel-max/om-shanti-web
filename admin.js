@@ -390,8 +390,17 @@ $('closeModal').onclick=()=>$('bookingModal').classList.remove('open');
 $('bookingModal').onclick=e=>{if(e.target===$('bookingModal'))$('bookingModal').classList.remove('open')};
 
 function calendarStateFor(unit,iso){
-  const b=bookings.find(x=>x.unit_id===unit&&active(x)&&iso>=x.checkin&&iso<x.checkout);
-  const late=bookings.find(x=>x.unit_id===unit&&active(x)&&x.late_checkout===true&&iso===x.checkout);
+  // Las reservas finalizadas solo se incorporan a la vista histórica del
+  // calendario. active() sigue sin incluirlas para disponibilidad y conflictos.
+  const historical=iso<=localDate();
+  const findFor=matches=>{
+    const activeBooking=bookings.find(x=>x.unit_id===unit&&active(x)&&matches(x));
+    const completed=historical&&bookings.find(x=>x.unit_id===unit&&x.status==='completed'&&matches(x));
+    const confirmed=historical&&bookings.find(x=>x.unit_id===unit&&x.status==='confirmed'&&matches(x));
+    return confirmed||completed||activeBooking;
+  };
+  const b=findFor(x=>iso>=x.checkin&&iso<x.checkout);
+  const late=findFor(x=>x.late_checkout===true&&iso===x.checkout);
   const bl=blocks.find(x=>x.unit_id===unit&&iso>=x.checkin&&iso<x.checkout);
 
   // Las reservas propias tienen prioridad visual sobre bloqueos importados.
@@ -399,13 +408,13 @@ function calendarStateFor(unit,iso){
   // en esa plataforma; no debe ocultar la reserva registrada en Om Shanti.
   if(b){
     return{
-      cls:b.status==='confirmed'?'confirmed':'pending',
+      cls:b.status==='completed'?'completed':b.status==='confirmed'?'confirmed':'pending',
       note:b.guest_name
     };
   }
   if(late){
     return{
-      cls:late.status==='confirmed'?'confirmed':'pending',
+      cls:late.status==='completed'?'completed':late.status==='confirmed'?'confirmed':'pending',
       note:'Late checkout'
     };
   }
@@ -436,7 +445,7 @@ function dualCalendarSlot(unit,iso){
   const name=unit==='rustic'?'Rustic':'Zen';
   const compact=s.note==='Late checkout'?'Late':s.note;
   const price=calendarPriceLabel(iso);
-  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${safeHtml(s.note)}${price?' · Tarifa base por noche: '+price:''}">
+  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${safeHtml(s.note)}${s.cls==='completed'?' · Finalizada':''}${price?' · Tarifa base por noche: '+price:''}">
     <span class="dual-code">${code}</span>
     <span class="dual-text">${safeHtml(compact)}</span>
     ${price?`<span class="calendar-night-price dual-price" aria-label="Tarifa base de ${name}: ${price}">${price}</span>`:''}
@@ -481,7 +490,7 @@ function renderCalendar(){
     const note=s.cls==='free'?'':s.note;
 
     const price=calendarPriceLabel(iso);
-    html+=`<div class="day ${cls}" title="${safeHtml(note)}${price?' · Tarifa base por noche: '+price:''}">
+    html+=`<div class="day ${cls}" title="${safeHtml(note)}${s.cls==='completed'?' · Finalizada':''}${price?' · Tarifa base por noche: '+price:''}">
       <strong>${d}</strong>
       <div class="day-note small">${safeHtml(note)}</div>
       ${price?`<div class="calendar-night-price" aria-label="Tarifa base por noche: ${price}">${price}</div>`:''}
