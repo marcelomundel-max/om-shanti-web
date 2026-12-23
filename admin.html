@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.3.1</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
+<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.3.2</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
 <style id="force-light-admin">
   :root, html, body { color-scheme: light only !important; }
   html, body { background:#f6f1e7 !important; color:#20251c !important; }
@@ -28,7 +28,7 @@
   #descuentos #sdMsg { flex-basis:100%; }
   @media (max-width:650px) { #descuentos .sd-form { grid-template-columns:minmax(0,1fr); padding:16px; gap:16px; } #descuentos .sd-wide { grid-column:1; } #descuentos .sd-actions .btn { flex:1 1 120px; } }
 </style>
-<style>@media(max-width:650px){.topbar{height:auto!important;min-height:64px;padding:10px 14px!important;gap:8px;align-items:center!important}.topbar .brand{flex:0 0 auto;font-size:16px;line-height:1.15}.topbar .brand small{font-size:9px;display:block}.topbar>div:last-child{min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.topbar #refreshStatus{margin-right:0!important;font-size:10px}.topbar #adminEmail{font-size:10px;overflow-wrap:anywhere;text-align:right}.topbar #logoutBtn{padding:5px 10px;font-size:12px;white-space:nowrap}}</style></head><body>
+<style>@media(max-width:650px){.topbar{height:auto!important;min-height:64px;padding:10px 14px!important;gap:8px;align-items:center!important}.topbar .brand{flex:0 0 auto;font-size:16px;line-height:1.15}.topbar .brand small{font-size:9px;display:block}.topbar>div:last-child{min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.topbar #refreshStatus{margin-right:0!important;font-size:10px}.topbar #adminEmail{font-size:10px;overflow-wrap:anywhere;text-align:right}.topbar #logoutBtn{padding:5px 10px;font-size:12px;white-space:nowrap}}</style><style>#closingAlert{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;border:1px solid #d6b66b;background:#fff4d8;color:#533e10;padding:12px 14px;border-radius:12px}#closingAlert.hidden{display:none!important}.closing-items{display:grid;gap:8px}.closing-item,.closing-legacy{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #e0d9c9}.closing-legacy p{margin:5px 0}.closing-badge{font-size:12px;color:#875d12;font-weight:600;margin-top:5px}@media(max-width:650px){#closingAlert .btn,.closing-item .btn,.closing-legacy .btn{max-width:100%;white-space:normal}}</style></head><body>
 <div id="loginScreen" class="login-screen">
   <div class="login-card">
     <span class="eyebrow">OM SHANTI · ADMIN</span>
@@ -43,7 +43,7 @@
 </div>
 
 <div id="app" class="hidden">
-<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.3.1</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
+<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.3.2</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
 <div class="layout">
 <aside class="sidebar"><h3>Gestión</h3>
 <button class="sidebtn active" data-section="resumen">Resumen</button>
@@ -54,15 +54,15 @@
 <button class="sidebtn" data-section="descuentos">Descuentos</button>
 <button class="sidebtn" data-section="comercial">Administración comercial</button><button class="sidebtn" id="guestReviewNav" data-section="resenas">Reseñas</button></aside>
 
-<main class="main">
+<main class="main"><div id="closingAlert" class="notice hidden" role="status" aria-live="polite"></div>
 <section id="resumen" class="section active">
 <div class="title"><span class="eyebrow">SUPABASE EN VIVO</span><h1>Resumen</h1><p class="muted">Datos reales del proyecto Om Shanti Reservas.</p></div>
 <div class="stats"><div class="card stat"><span class="small">Pendientes</span><strong id="stPending">0</strong></div><div class="card stat"><span class="small">Confirmadas</span><strong id="stConfirmed">0</strong></div><div class="card stat"><span class="small">Próximas</span><strong id="stFuture">0</strong></div><div class="card stat"><span class="small">Valor confirmado</span><strong id="stRevenue">$0</strong></div></div>
-<div class="grid2"><div class="card panel"><h2>Próximas reservas</h2><div id="nextBookings"></div></div><div class="card panel"><h2>Últimos movimientos</h2><div id="activity"></div></div></div>
+<div class="card panel" style="margin:16px 0"><h2>Cierres comerciales</h2><div id="closingSummary"><p class="small">Verificando cobros…</p></div></div><div class="grid2"><div class="card panel"><h2>Próximas reservas</h2><div id="nextBookings"></div></div><div class="card panel"><h2>Últimos movimientos</h2><div id="activity"></div></div></div>
 </section>
 
 <section id="reservas" class="section">
-<div class="topline"><div class="title"><span class="eyebrow">GESTIÓN REAL</span><h1>Reservas</h1></div><button class="btn primary" id="newManualBooking">+ Nueva reserva manual</button><div class="field" style="min-width:210px"><label>Filtrar estado</label><select id="statusFilter"><option value="all">Todas</option><option value="pending">Pendientes</option><option value="confirmed">Confirmadas</option><option value="rejected">Rechazadas</option><option value="cancelled">Canceladas</option><option value="completed">Finalizadas</option></select></div></div>
+<div class="topline"><div class="title"><span class="eyebrow">GESTIÓN REAL</span><h1>Reservas</h1></div><button class="btn primary" id="newManualBooking">+ Nueva reserva manual</button><div class="field" style="min-width:210px"><label>Filtrar estado</label><select id="statusFilter"><option value="all">Todas</option><option value="pending">Pendientes</option><option value="confirmed">Confirmadas</option><option value="rejected">Rechazadas</option><option value="cancelled">Canceladas</option><option value="completed">Finalizadas</option><option value="closing_due">Cierre pendiente</option><option value="historical_review">Históricas por revisar</option></select></div></div>
 <div class="card table-card"><table class="table"><thead><tr><th>Huésped / canal</th><th>Cabaña</th><th>Fechas</th><th>Total</th><th>Seña</th><th>Estado</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 
@@ -168,4 +168,4 @@
 <p class="small">Registrá únicamente importes acreditados. Si la reserva está confirmada pero aún no cobrada, ingresá 0. No se enviarán correos ni conversiones publicitarias.</p>
 <div class="field"><label for="manualNotes">Observaciones (opcional)</label><textarea id="manualNotes" maxlength="1000"></textarea></div>
 <div id="manualMsg" role="status"></div><button class="btn primary" id="saveManualBooking" type="submit" style="margin-top:12px">Guardar reserva</button>
-</form></div></div><script src="admin.js?v=20261223-comercial4"></script></body></html>
+</form></div></div><script src="admin.js?v=20261223-cierre1"></script></body></html>
