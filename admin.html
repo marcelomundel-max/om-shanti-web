@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.3.0</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
+<meta name="supported-color-schemes" content="light"><title>Panel Om Shanti V6.3.1</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css?v=20261128-tarifas1">
 <style id="force-light-admin">
   :root, html, body { color-scheme: light only !important; }
   html, body { background:#f6f1e7 !important; color:#20251c !important; }
@@ -43,7 +43,7 @@
 </div>
 
 <div id="app" class="hidden">
-<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.3.0</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
+<header class="topbar"><div class="brand">OM SHANTI<small>PANEL DE GESTIÓN · V6.3.1</small></div><div><span id="refreshStatus" class="small" style="margin-right:14px">Actualización automática activa</span><span id="adminEmail" class="small"></span> <button id="logoutBtn">Cerrar sesión</button></div></header>
 <div class="layout">
 <aside class="sidebar"><h3>Gestión</h3>
 <button class="sidebtn active" data-section="resumen">Resumen</button>
@@ -148,7 +148,7 @@
 </div>
 
 <div class="modal" id="bookingModal"><div class="modal-card"><div class="topline"><div><span class="eyebrow">RESERVA</span><h2 id="mTitle"></h2></div><button class="btn ghost" id="closeModal">✕</button></div><div id="mBody"></div></div></div>
-<div class="modal" id="manualBookingModal"><div class="modal-card"><div class="topline"><h2 id="manualTitle">Nueva reserva manual</h2><button type="button" class="btn ghost" id="closeManualBooking">✕</button></div><form id="manualBookingForm"><div class="grid2">
+<div class="modal" id="manualBookingModal"><div class="modal-card"><div class="topline"><h2 id="manualTitle">Nueva reserva manual</h2><button type="button" class="btn ghost" id="closeManualBooking">✕</button></div><form id="manualBookingForm"><div id="manualRecoveryNotice" class="notice hidden" style="margin-bottom:14px"></div><div class="grid2">
 <div class="field"><label for="manualGuest">Huésped *</label><input id="manualGuest" required maxlength="120"></div>
 <div class="field"><label for="manualPhone">Teléfono (opcional)</label><input id="manualPhone" type="tel" maxlength="60"></div>
 <div class="field"><label for="manualEmail">Email (opcional)</label><input id="manualEmail" type="email" maxlength="254"></div>
@@ -168,4 +168,4 @@
 <p class="small">Registrá únicamente importes acreditados. Si la reserva está confirmada pero aún no cobrada, ingresá 0. No se enviarán correos ni conversiones publicitarias.</p>
 <div class="field"><label for="manualNotes">Observaciones (opcional)</label><textarea id="manualNotes" maxlength="1000"></textarea></div>
 <div id="manualMsg" role="status"></div><button class="btn primary" id="saveManualBooking" type="submit" style="margin-top:12px">Guardar reserva</button>
-</form></div></div><script src="admin.js?v=20261223-comercial3"></script></body></html>
+</form></div></div><script src="admin.js?v=20261223-comercial4"></script></body></html>
