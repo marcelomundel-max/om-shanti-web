@@ -8,6 +8,7 @@ const fmt=d=>new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'
 const fmtDateTime24=d=>new Intl.DateTimeFormat('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(d))+' hs';
 const fmtTime24=d=>new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)+' hs';
 let token=null,user=null,bookings=[],blocks=[],history=[],rates=null,ratePeriods=[],stayDiscounts=[],calDate=new Date(),current=null;
+let airbnbSummaries=[],payoneerConversions=[],airbnbDataError='',airbnbDraft=null,conversionDraft=null;
 let payments=[],paymentsError='',manualBlockId=null,manualDraft=null,webPaymentId=null,modalPaymentDraft=null;
 let editingRatePeriodId=null;
 let editingStayDiscountId=null;
@@ -88,9 +89,9 @@ $('forgotPasswordBtn').onclick=async()=>{
 $('logoutBtn').onclick=()=>{stopAutoRefresh();clearSession();location.reload()};
 async function showApp(){$('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('adminEmail').textContent=user?.email||''}
 
-async function getSignedProofUrl(path){
+async function getSignedProofUrl(path,bucket='booking-proofs'){
   if(!path) return null;
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/booking-proofs/${path.split('/').map(encodeURIComponent).join('/')}`,{
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`,{
     method:'POST',
     headers:{
       apikey:SUPABASE_KEY,
@@ -108,9 +109,9 @@ async function getSignedProofUrl(path){
   return `${SUPABASE_URL}/storage/v1${j.signedURL}`;
 }
 
-async function openProof(path){
+async function openProof(path,bucket='booking-proofs'){
   try{
-    const url = await getSignedProofUrl(path);
+    const url = await getSignedProofUrl(path,bucket);
     if(!url) return alert('Esta reserva todavía no tiene comprobante.');
     window.open(url,'_blank','noopener');
   }catch(e){
@@ -143,6 +144,7 @@ async function loadAll(options={}){
     const visibleBookingIds=new Set(bookings.map(b=>b.id));
     history=history.filter(h=>visibleBookingIds.has(h.booking_id));
     try{payments=(await allAdminRows('booking_payments?select=*&order=paid_on.desc,id.desc')).filter(p=>visibleBookingIds.has(p.booking_id));paymentsError='';}catch(e){payments=[];paymentsError='No se pudo cargar el registro de cobros: '+e.message;}
+    try{[airbnbSummaries,payoneerConversions]=await Promise.all([allAdminRows('airbnb_monthly_summary?select=*&order=month.desc'),allAdminRows('payoneer_conversions?select=*&order=converted_on.desc,id.desc')]);airbnbDataError='';}catch(e){airbnbSummaries=[];payoneerConversions=[];airbnbDataError='No se pudieron consultar Airbnb y Payoneer: '+e.message;}
     renderAll();
     if(currentId){
       current=bookings.find(x=>x.id===currentId)||null;
@@ -809,6 +811,7 @@ function renderCommercial(){
  $('commercialBookings').innerHTML=shown.length?`<table class="table" style="min-width:680px"><thead><tr><th>Huésped</th><th>Confirmación</th><th>Canal / origen</th><th>Estadía</th><th>Estado</th><th>Total original</th><th>Valor ajustado</th><th></th></tr></thead><tbody>${shown.sort((a,b)=>confirmationDate(b).localeCompare(confirmationDate(a))).map(b=>`<tr><td>${safeHtml(b.guest_name)}</td><td>${fmt(confirmationDate(b))}</td><td>${safeHtml(channelName(b.booking_channel))}<br>${safeHtml(sourceName(b.commercial_source))}</td><td>${fmt(b.checkin)} – ${fmt(b.checkout)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span></td><td>${ARS(b.total_amount)}</td><td>${b.status==='cancelled'?retentionDisplay(b):ARS(b.total_amount)}</td><td><button class="btn secondary" data-commercial-booking="${b.id}">Abrir</button></td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin reservas generadas en el período para este filtro.</p>';
  $('commercialCancellations').innerHTML=cancelled.length?`<table class="table" style="min-width:620px"><thead><tr><th>Huésped</th><th>Cancelación</th><th>Tratamiento de seña</th><th>Ingreso retenido</th><th></th></tr></thead><tbody>${cancelled.sort((a,b)=>cancellationDate(b).localeCompare(cancellationDate(a))).map(b=>`<tr><td>${safeHtml(b.guest_name)}</td><td>${fmt(cancellationDate(b))}</td><td>${safeHtml(DISPOSITIONS[b.deposit_disposition]||'Por definir')}</td><td>${retentionDisplay(b)}</td><td><button class="btn secondary" data-commercial-booking="${b.id}">Abrir</button></td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin cancelaciones registradas en este mes.</p>';
  $('commercialPayments').innerHTML=paymentsError?`<p>${safeHtml(paymentsError)}</p>`:mov.length?`<table class="table" style="min-width:620px"><thead><tr><th>Fecha</th><th>Huésped</th><th>Concepto / medio</th><th>Importe</th><th>Comprobante</th></tr></thead><tbody>${mov.map(p=>`<tr><td>${fmt(p.paid_on)}</td><td><button class="btn ghost" data-commercial-booking="${p.booking_id}">${safeHtml(bookings.find(b=>b.id===p.booking_id)?.guest_name||'Reserva')}</button></td><td>${safeHtml(KINDS[p.kind])}<br>${safeHtml(METHODS[p.method])}</td><td>${p.kind==='refund'?'−':''}${ARS(p.amount)}</td><td>${proofButton(p.proof_path)||'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin movimientos registrados en el mes.</p>';
+ renderAirbnb(month,paid);
 }
 window.openManualBooking=openManualBooking;
 $('newManualBooking').onclick=()=>openManualBooking();
@@ -820,3 +823,37 @@ $('commercialSourceFilter').innerHTML='<option value="all">Todos</option>'+optMa
 $('commercialMonth').onchange=renderCommercial;
 $('commercialSourceFilter').onchange=renderCommercial;
 document.addEventListener('click',event=>{const closing=event.target.closest('[data-closing-filter]');if(closing){document.querySelector('[data-section="reservas"]').click();$('statusFilter').value=closing.dataset.closingFilter;renderRows();return}const p=event.target.closest('[data-commercial-proof]');if(p)openProof(p.dataset.commercialProof);const b=event.target.closest('[data-commercial-booking]');if(b)window.openBooking(b.dataset.commercialBooking);});
+
+function cashCents(value,{optional=false,signed=false,positive=false}={}){const s=String(value??'').trim();if(!s&&optional)return null;if(!s||!/^[-+]?\d+(?:\.\d{1,2})?$/.test(s))throw Error('Ingresá importes válidos, con hasta dos decimales.');const n=Math.round(Number(s)*100);if(!Number.isSafeInteger(n)||(!signed&&n<0)||(positive&&n<=0))throw Error('Revisá los importes.');return n}
+function usd(n){return 'USD '+new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n))}
+function ars2(n){return 'ARS '+new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n))}
+function reportButton(path,label){return path?`<button class="btn secondary" type="button" data-airbnb-proof="${safeHtml(path)}">${safeHtml(label)}</button>`:''}
+function renderAirbnb(month,directPaid){
+ if(!$('airbnbSummary'))return;
+ const ab=$('airbnbSummary'),cs=$('conversionSummary'),cr=$('conversionRows');
+ const direct=paymentsError?'No disponible':ARS(directPaid);
+ $('airbnbEdit').disabled=!!airbnbDataError;$('conversionNew').disabled=!!airbnbDataError;
+ if(airbnbDataError){ab.innerHTML=`<p class="notice error">${safeHtml(airbnbDataError)}</p>`;cs.innerHTML='';cr.innerHTML='';return}
+ const row=airbnbSummaries.find(r=>r.month===month+'-01'),conv=payoneerConversions.filter(r=>r.converted_on.startsWith(month));
+ $('airbnbEdit').textContent=row?'Editar resumen':'Cargar resumen';
+ ab.innerHTML=`<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="card stat"><span class="small">Cobros directos registrados (ARS)</span><strong>${direct}</strong></div><div class="card stat"><span class="small">Pagado por Airbnb (USD)</span><strong>${row?usd(row.paid_usd):'Sin registrar'}</strong></div><div class="card stat"><span class="small">Próximos pagos de Airbnb</span><strong>${row?usd(row.upcoming_usd):'Sin registrar'}</strong></div></div>${row?`<p><strong>Total mensual informado: ${usd(Number(row.paid_usd)+Number(row.upcoming_usd))}</strong></p>${row.gross_usd!=null?`<p class="small">Desglose de lo pagado: bruto ${usd(row.gross_usd)} · tarifa de servicio ${usd(row.fee_usd)} · ajustes ${usd(row.adjustment_usd)} · impuestos retenidos ${usd(row.withheld_usd)}.</p>`:''}<p class="small">Reporte al ${fmt(row.reported_on)} ${reportButton(row.report_path,'Ver reporte')}</p>`:'<p class="small">Todavía no cargaste el resumen de Airbnb para este período.</p>'}<p class="small">Los importes de ambas monedas se muestran separados. Los pagos informados por Airbnb no equivalen necesariamente a la fecha de acreditación en Payoneer.</p>`;
+ const usdTotal=conv.reduce((s,r)=>s+Math.round(Number(r.usd_debited)*100),0)/100,arsTotal=conv.reduce((s,r)=>s+Math.round(Number(r.ars_received)*100),0)/100;
+ cs.innerHTML=`<div class="detail-grid"><div class="detail"><span>Dólares debitados en el mes</span><strong>${usd(usdTotal)}</strong></div><div class="detail"><span>Pesos netos recibidos en el mes</span><strong>${ars2(arsTotal)}</strong></div></div><p class="small">Estas conversiones pueden corresponder a ingresos de meses anteriores. No se suman de nuevo a los cobros comerciales.</p>`;
+ cr.innerHTML=conv.length?`<table class="table" style="min-width:620px"><thead><tr><th>Fecha</th><th>USD debitados</th><th>ARS recibidos</th><th>ARS por USD</th><th>Referencia</th><th></th></tr></thead><tbody>${conv.map(r=>`<tr><td>${fmt(r.converted_on)}</td><td>${usd(r.usd_debited)}</td><td>${ars2(r.ars_received)}</td><td>${ars2(Number(r.ars_received)/Number(r.usd_debited))}</td><td>${safeHtml(r.note||'—')}</td><td>${reportButton(r.report_path,'Comprobante')} <button type="button" class="btn secondary" data-conversion-edit="${safeHtml(r.id)}">Editar</button></td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin conversiones registradas en este mes.</p>';
+}
+function previewAirbnb(){try{const paid=cashCents($('abPaid').value),upcoming=cashCents($('abUpcoming').value);$('abTotal').textContent='Total informado: '+usd((paid+upcoming)/100)}catch(_){$('abTotal').textContent=''}}
+function openAirbnbEditor(){if(airbnbDataError)return;const month=$('commercialMonth').value||localDate().slice(0,7),row=airbnbSummaries.find(r=>r.month===month+'-01');airbnbDraft={month:month+'-01',existing:row?.report_path||null};$('airbnbForm').reset();$('airbnbTitle').textContent='Resumen Airbnb · '+month;$('abPaid').value=row?.paid_usd??'';$('abUpcoming').value=row?.upcoming_usd??0;$('abDate').value=row?.reported_on??localDate();$('abDate').max=localDate();$('abGross').value=row?.gross_usd??'';$('abFee').value=row?.fee_usd??'';$('abAdj').value=row?.adjustment_usd??'';$('abTax').value=row?.withheld_usd??'';$('abDetails').open=row?.gross_usd!=null;$('abExisting').innerHTML=reportButton(row?.report_path,'Ver reporte existente');$('abMsg').textContent='';previewAirbnb();$('airbnbModal').classList.add('open')}
+async function uploadAirReport(prefix,file,draft){if(!file)return draft.existing||null;const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf','text/csv':'csv','application/vnd.ms-excel':'csv'};const type=file.type||(/\.csv$/i.test(file.name)?'text/csv':''),ext=types[type];if(!ext||file.size>10*1024*1024||file.size===0)throw Error('Usá JPG, PNG, WebP, PDF o CSV de hasta 10 MB.');const key=file.name+':'+file.size+':'+file.lastModified;if(draft.path&&draft.fileKey===key)return draft.path;const path=prefix+'/'+crypto.randomUUID()+'.'+ext;const r=await fetch(`${SUPABASE_URL}/storage/v1/object/commercial-reports/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,'Content-Type':type,'x-upsert':'false'},body:file});if(!r.ok){let message='No se pudo guardar el archivo';try{const j=await r.json();message=j.message||j.error||message}catch(_){}if(r.status===401||isExpiredAuthMessage(message))handleExpiredAdminSession();throw Error(message)}draft.path=path;draft.fileKey=key;return path}
+async function saveAirbnb(e){e.preventDefault();const btn=$('abSave'),msg=$('abMsg'),draft=airbnbDraft;if(btn.disabled||!draft)return;btn.disabled=true;try{const paid=cashCents($('abPaid').value),upcoming=cashCents($('abUpcoming').value),date=$('abDate').value;const gross=cashCents($('abGross').value,{optional:true}),fee=cashCents($('abFee').value,{optional:true}),adj=cashCents($('abAdj').value,{optional:true,signed:true}),tax=cashCents($('abTax').value,{optional:true});if(!date||date>localDate())throw Error('Revisá la fecha del reporte.');if(gross===null&&[fee,adj,tax].some(n=>n!==null))throw Error('Completá el bruto para guardar el desglose.');if(gross!==null&&gross-(fee||0)+(adj||0)-(tax||0)!==paid)throw Error('El desglose no coincide con el importe pagado por Airbnb.');msg.textContent='Guardando…';const path=await uploadAirReport('airbnb/'+draft.month,$('abFile').files[0],draft);const payload={month:draft.month,paid_usd:paid/100,upcoming_usd:upcoming/100,gross_usd:gross===null?null:gross/100,fee_usd:gross===null?null:(fee||0)/100,adjustment_usd:gross===null?null:(adj||0)/100,withheld_usd:gross===null?null:(tax||0)/100,reported_on:date,report_path:path};const saved=await rest('airbnb_monthly_summary?on_conflict=month',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify(payload)});if(!saved?.length)throw Error('No se pudo guardar el resumen.');airbnbDraft=null;$('airbnbModal').classList.remove('open');try{await waitCommercialRefresh()}catch(_){alert('Resumen guardado. Actualizá el panel.')}}catch(err){msg.textContent=err.message}finally{btn.disabled=false}}
+function previewConversion(){try{const dollars=cashCents($('cvUSD').value,{positive:true}),pesos=cashCents($('cvARS').value,{positive:true});$('cvRate').textContent='Tipo de cambio efectivo: '+ars2(pesos/dollars)+' por USD'}catch(_){$('cvRate').textContent=''}}
+function openConversionEditor(id=null){if(airbnbDataError)return;const row=payoneerConversions.find(r=>r.id===id);if(id&&!row)return alert('La conversión no está disponible.');const month=$('commercialMonth').value||localDate().slice(0,7),today=localDate();conversionDraft={id:row?.id||crypto.randomUUID(),existing:row?.report_path||null};$('conversionForm').reset();$('conversionTitle').textContent=row?'Editar conversión':'Registrar conversión';$('cvDate').value=row?.converted_on??(today.startsWith(month)?today:'');$('cvDate').max=today;$('cvUSD').value=row?.usd_debited??'';$('cvARS').value=row?.ars_received??'';$('cvNote').value=row?.note??'';$('cvExisting').innerHTML=reportButton(row?.report_path,'Ver comprobante existente');$('cvMsg').textContent='';previewConversion();$('conversionModal').classList.add('open')}
+async function saveConversion(e){e.preventDefault();const btn=$('cvSave'),msg=$('cvMsg'),draft=conversionDraft;if(btn.disabled||!draft)return;btn.disabled=true;try{const dollars=cashCents($('cvUSD').value,{positive:true}),pesos=cashCents($('cvARS').value,{positive:true}),date=$('cvDate').value;if(!date||date>localDate())throw Error('Revisá la fecha real de conversión.');msg.textContent='Guardando…';const path=await uploadAirReport('payoneer/'+draft.id,$('cvFile').files[0],draft);const saved=await rest('payoneer_conversions?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({id:draft.id,converted_on:date,usd_debited:dollars/100,ars_received:pesos/100,note:$('cvNote').value.trim()||null,report_path:path})});if(!saved?.length)throw Error('No se pudo guardar la conversión.');conversionDraft=null;$('conversionModal').classList.remove('open');$('commercialMonth').value=date.slice(0,7);try{await waitCommercialRefresh()}catch(_){alert('Conversión guardada. Actualizá el panel.')}}catch(err){msg.textContent=err.message}finally{btn.disabled=false}}
+$('airbnbEdit').onclick=openAirbnbEditor;
+$('airbnbClose').onclick=()=>{if(!$('abSave').disabled)$('airbnbModal').classList.remove('open')};
+$('airbnbForm').onsubmit=saveAirbnb;
+$('abPaid').oninput=previewAirbnb;$('abUpcoming').oninput=previewAirbnb;
+$('conversionNew').onclick=()=>openConversionEditor();
+$('conversionClose').onclick=()=>{if(!$('cvSave').disabled)$('conversionModal').classList.remove('open')};
+$('conversionForm').onsubmit=saveConversion;
+$('cvUSD').oninput=previewConversion;$('cvARS').oninput=previewConversion;
+document.addEventListener('click',event=>{const proof=event.target.closest('[data-airbnb-proof]');if(proof)openProof(proof.dataset.airbnbProof,'commercial-reports');const edit=event.target.closest('[data-conversion-edit]');if(edit)openConversionEditor(edit.dataset.conversionEdit);});
