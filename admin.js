@@ -8,6 +8,7 @@ const fmt=d=>new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'
 const fmtDateTime24=d=>new Intl.DateTimeFormat('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(d))+' hs';
 const fmtTime24=d=>new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)+' hs';
 let token=null,user=null,bookings=[],blocks=[],history=[],rates=null,ratePeriods=[],stayDiscounts=[],calDate=new Date(),current=null;
+let payments=[],paymentsError='',manualBlockId=null,manualDraft=null,webPaymentId=null,modalPaymentDraft=null;
 let editingRatePeriodId=null;
 let editingStayDiscountId=null;
 let refreshTimer=null, refreshInProgress=false, lastRefreshAt=null;
@@ -89,7 +90,7 @@ async function showApp(){$('loginScreen').classList.add('hidden');$('app').class
 
 async function getSignedProofUrl(path){
   if(!path) return null;
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/booking-proofs/${path}`,{
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/booking-proofs/${path.split('/').map(encodeURIComponent).join('/')}`,{
     method:'POST',
     headers:{
       apikey:SUPABASE_KEY,
@@ -130,14 +131,15 @@ async function loadAll(options={}){
   const modalWasOpen=$('bookingModal')?.classList.contains('open');
   try{
     [bookings,blocks,history,ratePeriods,stayDiscounts]=await Promise.all([
-      rest('bookings?select=*&order=created_at.desc'),
+      allAdminRows('bookings?select=*&order=created_at.desc,id.desc'),
       rest('blocks?select=*&order=created_at.desc'),
-      rest('booking_history?select=*&order=created_at.desc'),
+      allAdminRows('booking_history?select=*&order=created_at.desc,id.desc'),
       rest('rate_periods?select=*&order=start_date.asc'),
       rest('stay_discounts?select=*&order=start_date.asc')
     ]);
     const rr=await rest('rates?select=*&id=eq.1');
     rates=rr[0]||null;
+    try{payments=await allAdminRows('booking_payments?select=*&order=paid_on.desc,id.desc');paymentsError='';}catch(e){payments=[];paymentsError='No se pudo cargar el registro de cobros: '+e.message;}
     renderAll();
     if(currentId){
       current=bookings.find(x=>x.id===currentId)||null;
@@ -171,7 +173,7 @@ function startAutoRefresh(){
   },15000);
 }
 function stopAutoRefresh(){if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}}
-function renderAll(){void loadGuestReviews();renderStats();renderRows();renderCalendar();renderBlocks();renderRates();renderStayDiscounts();renderSummary()}
+function renderAll(){void loadGuestReviews();renderStats();renderRows();renderCalendar();renderBlocks();renderRates();renderStayDiscounts();renderSummary();renderCommercial()}
 function renderStats(){
   $('stPending').textContent=bookings.filter(x=>x.status==='pending'&&x.proof_path).length;
   $('stConfirmed').textContent=bookings.filter(x=>x.status==='confirmed').length;
@@ -180,15 +182,15 @@ function renderStats(){
 }
 function renderSummary(){
   const next=bookings.filter(x=>active(x)&&new Date(x.checkout+'T12:00:00')>=new Date()).sort((a,b)=>a.checkin.localeCompare(b.checkin)).slice(0,5);
-  $('nextBookings').innerHTML=next.length?next.map(b=>`<div class="detail" style="margin-bottom:8px"><span>${bookingLabel(b)} · ${b.unit_id==='rustic'?'Rustic':'Zen'}</span><strong>${fmt(b.checkin)} → ${fmt(b.checkout)}</strong><div class="small">${b.guest_name} · ${ARS(b.total_amount)}</div></div>`).join(''):'<p class="muted">Sin próximas reservas.</p>';
-  $('activity').innerHTML=history.length?history.slice(0,8).map(h=>`<div class="history-item"><strong>${h.event}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${h.detail||''}${h.actor_email?` · Por ${h.actor_email}`:''}</span></div>`).join(''):'<p class="muted">Sin movimientos.</p>';
+  $('nextBookings').innerHTML=next.length?next.map(b=>`<div class="detail" style="margin-bottom:8px"><span>${bookingLabel(b)} · ${b.unit_id==='rustic'?'Rustic':'Zen'}</span><strong>${fmt(b.checkin)} → ${fmt(b.checkout)}</strong><div class="small">${safeHtml(b.guest_name)} · ${ARS(b.total_amount)}</div></div>`).join(''):'<p class="muted">Sin próximas reservas.</p>';
+  $('activity').innerHTML=history.length?history.slice(0,8).map(h=>`<div class="history-item"><strong>${safeHtml(h.event)}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${safeHtml(h.detail||'')}${h.actor_email?` · Por ${safeHtml(h.actor_email)}`:''}</span></div>`).join(''):'<p class="muted">Sin movimientos.</p>';
 }
 function renderRows(){
   const f=$('statusFilter').value||'all',arr=f==='all'?bookings:bookings.filter(x=>x.status===f);
-  $('rows').innerHTML=arr.map(b=>`<tr><td><strong>${b.guest_name}</strong><br><span class="small">${b.guest_email}<br>${b.guest_phone}</span></td><td>${b.unit_id==='rustic'?'Rustic':'Zen'}</td><td>${fmt(b.checkin)}<br>${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td>${ARS(b.deposit_amount)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span></td><td><button class="btn secondary" onclick="openBooking('${b.id}')">Abrir</button></td></tr>`).join('');
+  $('rows').innerHTML=arr.map(b=>`<tr><td><strong>${safeHtml(b.guest_name)}</strong><br><span class="small">${safeHtml(b.guest_email||'—')}<br>${safeHtml(b.guest_phone||'—')}<br>${safeHtml(channelName(b.booking_channel))} · ${safeHtml(sourceName(b.commercial_source))}</span></td><td>${b.unit_id==='rustic'?'Rustic':'Zen'}</td><td>${fmt(b.checkin)}<br>${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td>${ARS(b.deposit_amount)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span></td><td><button class="btn secondary" onclick="openBooking('${b.id}')">Abrir</button></td></tr>`).join('');
 }
 $('statusFilter').onchange=renderRows;
-window.openBooking=id=>{current=bookings.find(x=>x.id===id);renderModal();$('bookingModal').classList.add('open')};
+window.openBooking=id=>{current=bookings.find(x=>x.id===id);webPaymentId=null;modalPaymentDraft=null;renderModal();$('bookingModal').classList.add('open')};
 function renderModal(){
  const b=current;if(!b)return;
  const expired=isExpiredBooking(b);
@@ -197,13 +199,15 @@ function renderModal(){
  $('mTitle').textContent=`${b.guest_name} · ${b.unit_id==='rustic'?'Rustic':'Zen'}`;
  $('mBody').innerHTML=`
  ${expired?'<div class="notice" style="margin-bottom:14px"><strong>Reserva vencida.</strong> Las fechas ya fueron liberadas y este registro queda solo para consulta.</div>':''}
- <div class="detail-grid"><div class="detail"><span>Estado</span><strong>${bookingLabel(b)}</strong></div><div class="detail"><span>Importes</span><strong>${ARS(b.total_amount)}</strong><div class="small">Seña ${ARS(b.deposit_amount)}</div></div><div class="detail"><span>Contacto</span><strong>${b.guest_email}</strong><div class="small">${b.guest_phone}</div></div><div class="detail"><span>Comprobante</span>${b.proof_path?`<strong>Archivo recibido ✓</strong><div style="margin-top:8px"><button class="btn secondary" onclick="openProof('${b.proof_path}')">Abrir comprobante</button></div>`:'<strong>Todavía no cargado</strong>'}</div></div>
+ <div class="detail-grid"><div class="detail"><span>Estado</span><strong>${bookingLabel(b)}</strong></div><div class="detail"><span>Importes</span><strong>${ARS(b.total_amount)}</strong><div class="small">Seña ${ARS(b.deposit_amount)}</div></div><div class="detail"><span>Contacto</span><strong>${safeHtml(b.guest_email||'—')}</strong><div class="small">${safeHtml(b.guest_phone||'—')}</div></div><div class="detail"><span>Comprobante</span>${b.proof_path?`<strong>Archivo recibido ✓</strong><div style="margin-top:8px"><button class="btn secondary" data-commercial-proof="${safeHtml(b.proof_path)}">Abrir comprobante</button></div>`:'<strong>Todavía no cargado</strong>'}</div></div>
  <h3>${expired?'Datos de la reserva':'Modificar reserva'}</h3><div class="detail-grid"><div class="field"><label>Ingreso</label><input id="eIn" type="date" value="${b.checkin}" ${editable?'':'disabled'}></div><div class="field"><label>Salida</label><input id="eOut" type="date" value="${b.checkout}" ${editable?'':'disabled'}></div><div class="field"><label>Huéspedes</label><select id="eGuests" ${editable?'':'disabled'}>${[1,2,3,4].map(n=>`<option ${n===b.guests?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>Cabaña</label><select id="eUnit" ${editable?'':'disabled'}><option value="rustic" ${b.unit_id==='rustic'?'selected':''}>Rustic</option><option value="zen" ${b.unit_id==='zen'?'selected':''}>Zen</option></select></div></div>
- ${editable?'<button class="btn secondary" id="saveEdit" style="margin-top:12px">Guardar cambios</button>':''}
- <h3>Acciones</h3><div class="actions">${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${b.status==='confirmed'?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button><button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
+ ${(b.booking_channel||'web')!=='web'&&editable?`<div class="grid2" style="margin:12px 0"><div class="field"><label>Valor total acordado (ARS)</label><input type="number" id="eManualTotal" min="0" max="2147483647" step="1" value="${Number(b.total_amount)}"></div><label style="align-self:center"><input id="eManualLate" type="checkbox" ${b.late_checkout?'checked':''}> Late checkout</label></div>`:''}
+  ${editable?'<button class="btn secondary" id="saveEdit" style="margin-top:12px">Guardar cambios</button>':''}
+ <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${b.status==='confirmed'?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button><button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
  <div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label>Motivo del rechazo</label><textarea id="rejectReason"></textarea></div><button class="btn danger" id="doReject" style="margin-top:10px">Rechazar reserva</button></div>
- <h3>Historial</h3><div class="history">${hist.length?hist.map(h=>`<div class="history-item"><strong>${h.event}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${h.detail||''}${h.actor_email?` · Por ${h.actor_email}`:''}</span></div>`).join(''):'<p class="muted">Sin historial.</p>'}</div>`;
- if($('confirmBtn'))$('confirmBtn').onclick=()=>changeStatus('confirmed','Reserva confirmada','Comprobante validado por administrador.');
+ <h3>Historial</h3><div class="history">${hist.length?hist.map(h=>`<div class="history-item"><strong>${safeHtml(h.event)}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${safeHtml(h.detail||'')}${h.actor_email?` · Por ${safeHtml(h.actor_email)}`:''}</span></div>`).join(''):'<p class="muted">Sin historial.</p>'}</div>`;
+ if($('confirmBtn'))$('confirmBtn').onclick=()=>confirmWebWithPayment(b);
+ bindBookingCommercial(b);
  if($('rejectBtn'))$('rejectBtn').onclick=()=>$('rejectBox').classList.remove('hidden');
  if($('doReject'))$('doReject').onclick=async()=>{const r=$('rejectReason').value.trim();if(!r)return alert('Escribí un motivo.');await patchBooking({status:'rejected',cancellation_reason:r},'Reserva rechazada',r)};
  if($('cancelBtn'))$('cancelBtn').onclick=async()=>{const r=prompt('Motivo de cancelación (opcional)')||'';await patchBooking({status:'cancelled',cancellation_reason:r},'Reserva cancelada',r)};
@@ -272,7 +276,7 @@ async function patchBooking(fields,event,detail=''){
   try{
     const bookingId=current.id;
     const savedBooking=await rest(`bookings?id=eq.${bookingId}`,{method:'PATCH',body:JSON.stringify(fields)});
-    if(fields.status==='confirmed' && Array.isArray(savedBooking) && savedBooking.some(b=>b.id===bookingId && b.status==='confirmed')){
+    if(fields.status==='confirmed' && (current?.booking_channel||'web')==='web' && Array.isArray(savedBooking) && savedBooking.some(b=>b.id===bookingId && b.status==='confirmed')){
       void sendConfirmedBookingAnalytics(bookingId);
     }
     await insertHistory(bookingId,event,detail);
@@ -283,7 +287,7 @@ async function patchBooking(fields,event,detail=''){
       ? emailEventForStatus(fields.status)
       : (event==='Reserva modificada' && current?.status==='confirmed' ? 'booking_updated' : null);
     let emailWarning='';
-    if(mailEvent){
+    if(mailEvent && (current?.booking_channel||'web')==='web'){
       try{
         await triggerBookingEmail(bookingId,mailEvent);
       }catch(emailError){
@@ -335,8 +339,8 @@ function calc(a,b,g){
     blockedUntil:lateCheckout?isoAddDays(b,1):null
   };
 }
-function conflicts(unit,a,b,id){
-  const requestedEnd=isWeekendOneNight(a,b)?isoAddDays(b,1):b;
+function conflicts(unit,a,b,id,manualLate){
+  const requestedEnd=(manualLate===undefined?isWeekendOneNight(a,b):manualLate)?isoAddDays(b,1):b;
   return bookings.some(x=>{
     if(x.id===id||x.unit_id!==unit||!active(x))return false;
     const occupiedUntil=x.blocked_until||x.checkout;
@@ -347,18 +351,21 @@ async function saveEdit(){
   if(isExpiredBooking(current))return alert('Esta reserva está vencida y es solo de consulta.');
   const a=$('eIn').value,b=$('eOut').value,g=+$('eGuests').value,u=$('eUnit').value;
   if(!a||!b||b<=a)return alert('Revisá las fechas.');
-  if(conflicts(u,a,b,current.id))return alert('Hay una superposición con otra reserva o bloqueo.');
-  const q=calc(a,b,g);
+  if(conflicts(u,a,b,current.id,(current.booking_channel||'web')!=='web'?!!$('eManualLate').checked:undefined))return alert('Hay una superposición con otra reserva o bloqueo.');
+  const isManual=(current.booking_channel||'web')!=='web';
+  const q=isManual?null:calc(a,b,g);
+  const manualPrice=isManual?Number($('eManualTotal').value):q.total;
+  if(isManual&&(!$('eManualTotal').value||!Number.isInteger(manualPrice)||manualPrice<0||manualPrice>2147483647))return alert('Revisá el valor total acordado.');
   const detail=`${current.checkin}→${current.checkout} / ${current.unit_id} → ${a}→${b} / ${u}`;
   await patchBooking({
     checkin:a,
     checkout:b,
     guests:g,
     unit_id:u,
-    total_amount:q.total,
-    deposit_amount:q.deposit,
-    late_checkout:q.lateCheckout,
-    blocked_until:q.blockedUntil
+    total_amount:manualPrice,
+    deposit_amount:isManual?Math.min(current.deposit_amount,manualPrice):q.deposit,
+    late_checkout:isManual?!!$('eManualLate').checked:q.lateCheckout,
+    blocked_until:isManual?($('eManualLate').checked?isoAddDays(b,1):null):q.blockedUntil
   },'Reserva modificada',detail)
 }
 $('closeModal').onclick=()=>$('bookingModal').classList.remove('open');
@@ -411,9 +418,9 @@ function dualCalendarSlot(unit,iso){
   const name=unit==='rustic'?'Rustic':'Zen';
   const compact=s.note==='Late checkout'?'Late':s.note;
   const price=calendarPriceLabel(iso);
-  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${s.note}${price?' · Tarifa base por noche: '+price:''}">
+  return `<div class="dual-slot ${unit} ${s.cls}" title="${name}: ${safeHtml(s.note)}${price?' · Tarifa base por noche: '+price:''}">
     <span class="dual-code">${code}</span>
-    <span class="dual-text">${compact}</span>
+    <span class="dual-text">${safeHtml(compact)}</span>
     ${price?`<span class="calendar-night-price dual-price" aria-label="Tarifa base de ${name}: ${price}">${price}</span>`:''}
   </div>`;
 }
@@ -456,9 +463,9 @@ function renderCalendar(){
     const note=s.cls==='free'?'':s.note;
 
     const price=calendarPriceLabel(iso);
-    html+=`<div class="day ${cls}" title="${note}${price?' · Tarifa base por noche: '+price:''}">
+    html+=`<div class="day ${cls}" title="${safeHtml(note)}${price?' · Tarifa base por noche: '+price:''}">
       <strong>${d}</strong>
-      <div class="day-note small">${note}</div>
+      <div class="day-note small">${safeHtml(note)}</div>
       ${price?`<div class="calendar-night-price" aria-label="Tarifa base por noche: ${price}">${price}</div>`:''}
     </div>`;
   }
@@ -471,7 +478,7 @@ function renderBlocks(){
   $('blockList').innerHTML=blocks.length?blocks.map(b=>{
     const imported=b.source==='airbnb';
     const sourceLabel=imported?'Airbnb':'Manual';
-    return `<div class="detail" style="margin-bottom:8px"><span>${sourceLabel} · ${b.unit_id==='rustic'?'Rustic':'Zen'}</span><strong>${fmt(b.checkin)} → ${fmt(b.checkout)}</strong><div class="small">${b.reason||''}</div>${imported?'':'<button class="btn danger" onclick="deleteBlock(\''+b.id+'\')" style="margin-top:8px">Liberar</button>'}</div>`;
+    return `<div class="detail" style="margin-bottom:8px"><span>${sourceLabel} · ${b.unit_id==='rustic'?'Rustic':'Zen'}</span><strong>${fmt(b.checkin)} → ${fmt(b.checkout)}</strong><div class="small">${safeHtml(b.reason||'')}</div>${imported?'':`<button class="btn secondary" onclick="openManualBooking('${b.id}')" style="margin:8px 6px 0 0">Convertir en reserva</button>`}${imported?'':'<button class="btn danger" onclick="deleteBlock(\''+b.id+'\')" style="margin-top:8px">Liberar</button>'}</div>`;
   }).join(''):'<p class="muted">Sin bloqueos activos.</p>'
 }
 window.deleteBlock=async id=>{await rest(`blocks?id=eq.${id}`,{method:'DELETE'});await loadAll()};
@@ -717,3 +724,45 @@ async function loadGuestReviews(){
  }
  }catch(e){list.textContent='No se pudieron cargar las reseñas: '+e.message;}
 }
+
+// Registro comercial v6.2 — acceso exclusivo de administradores.
+const CHANNELS={"web":"Motor web","whatsapp":"WhatsApp","messenger":"Messenger","instagram":"Instagram","phone":"Teléfono","airbnb":"Airbnb","other":"Otro"};
+const SOURCES={"unknown":"Desconocido","meta_messages":"Meta · anuncios de mensajes","meta_web":"Meta · anuncios web","google":"Google","organic_social":"Redes orgánicas","referral":"Recomendación","repeat":"Huésped recurrente","airbnb":"Airbnb","other":"Otro"};
+const METHODS={"transfer":"Transferencia","cash":"Efectivo","card":"Tarjeta / pasarela","airbnb":"Airbnb","other":"Otro"};
+const KINDS={"deposit":"Seña / pago inicial","balance":"Saldo","other":"Otro cobro","refund":"Devolución"};
+function safeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function localDate(value=new Date()){const a=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);const p=Object.fromEntries(a.map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`}
+function channelName(v){return CHANNELS[v||'web']||'Otro'}
+function sourceName(v){return SOURCES[v||'unknown']||'Desconocido'}
+function optMarkup(map,selected){return Object.entries(map).map(([k,v])=>`<option value="${k}" ${selected===k?'selected':''}>${safeHtml(v)}</option>`).join('')}
+function isMoney(v,allowZero=false){return Number.isInteger(v)&&v>=(allowZero?0:1)&&v<=2147483647}
+function paymentNet(rows){return rows.reduce((n,p)=>n+(p.kind==='refund'?-1:1)*Number(p.amount),0)}
+function bookingPayments(id){return payments.filter(p=>p.booking_id===id)}
+function confirmationDate(b){if(b.confirmed_on)return b.confirmed_on;const dates=history.filter(h=>h.booking_id===b.id&&h.event==='Reserva confirmada').map(h=>h.created_at).sort();return dates.length?localDate(new Date(dates[0])):null}
+async function allAdminRows(path){const out=[];for(let offset=0;;offset+=500){const batch=await rest(`${path}&limit=500&offset=${offset}`);if(!Array.isArray(batch))throw Error('Respuesta inesperada del servidor');out.push(...batch);if(batch.length<500)return out}}
+async function waitCommercialRefresh(){for(let i=0;i<50&&refreshInProgress;i++)await new Promise(r=>setTimeout(r,100));await loadAll()}
+function proofButton(path,label='Comprobante'){return path?`<button type="button" class="btn secondary" data-commercial-proof="${safeHtml(path)}">${safeHtml(label)}</button>`:''}
+async function uploadCommercialProof(id,file,draft){if(!file)return null;const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};const ext=types[file.type];if(!ext||file.size>10*1024*1024||file.size===0)throw Error('Usá un JPG, PNG, WebP o PDF de hasta 10 MB.');const fileKey=`${file.name}:${file.size}:${file.lastModified}`;if(draft.path&&draft.fileKey===fileKey)return draft.path;const path=`${id}/payments/${crypto.randomUUID()}.${ext}`;const response=await fetch(`${SUPABASE_URL}/storage/v1/object/booking-proofs/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!response.ok){let msg='No se pudo subir el comprobante';try{const j=await response.json();msg=j.message||j.error||msg}catch(_){}if(response.status===401||isExpiredAuthMessage(msg))handleExpiredAdminSession();throw Error(msg)}draft.path=path;draft.fileKey=fileKey;return path}
+function openManualBooking(blockId=null){const form=$('manualBookingForm');form.reset();manualBlockId=blockId;manualDraft={id:crypto.randomUUID(),paymentId:crypto.randomUUID()};const today=localDate();$('manualConfirmed').value=today;$('manualConfirmed').max=today;$('manualPaidOn').value=today;$('manualPaidOn').max=today;$('manualChannel').innerHTML=optMarkup(Object.fromEntries(Object.entries(CHANNELS).filter(([k])=>k!=='web')),'whatsapp');$('manualSource').innerHTML=optMarkup(SOURCES,'unknown');$('manualMethod').innerHTML=optMarkup(METHODS,'transfer');$('manualMsg').textContent='';$('manualTitle').textContent=blockId?'Convertir bloqueo en reserva':'Nueva reserva manual';const block=blocks.find(x=>x.id===blockId&&x.source==='manual');if(blockId&&!block)return alert('El bloqueo manual no está disponible.');$('manualUnit').disabled=!!block;$('manualCheckin').readOnly=!!block;if(block){$('manualUnit').value=block.unit_id;$('manualCheckin').value=block.checkin;$('manualCheckout').value=block.checkout;$('manualNotes').value=block.reason||'';}else{$('manualCheckin').value=today;$('manualCheckout').value=isoAddDays(today,1)}$('manualCheckout').min=isoAddDays($('manualCheckin').value,1);$('manualBookingModal').classList.add('open')}
+async function saveManualBooking(e){e.preventDefault();const btn=$('saveManualBooking'),msg=$('manualMsg');if(btn.disabled)return;const val=id=>$(id).value;const total=Number(val('manualTotal')),paid=Number(val('manualPaid')),file=$('manualProof').files[0];if(!isMoney(total,true)||!isMoney(paid,true)||paid>total||!val('manualGuest').trim()||!val('manualCheckin')||val('manualCheckout')<=val('manualCheckin')){msg.textContent='Revisá los datos, las fechas y los importes.';return}if((paid>0&&(!val('manualPaidOn')||val('manualPaidOn')>localDate()))||(file&&paid===0)){msg.textContent='Indicá el importe acreditado y su fecha real.';return}if(!manualDraft)return;btn.disabled=true;msg.textContent='Guardando…';try{const path=await uploadCommercialProof(manualDraft.id,file,manualDraft);const payload={p_id:manualDraft.id,p_unit_id:val('manualUnit'),p_guest_name:val('manualGuest').trim(),p_guest_email:val('manualEmail'),p_guest_phone:val('manualPhone'),p_checkin:val('manualCheckin'),p_checkout:val('manualCheckout'),p_guests:Number(val('manualGuests')),p_pet:$('manualPet').checked,p_notes:val('manualNotes'),p_total:total,p_deposit:paid,p_confirmed_on:val('manualConfirmed'),p_channel:val('manualChannel'),p_source:val('manualSource'),p_late_checkout:$('manualLate').checked,p_block_id:manualBlockId,p_payment_id:manualDraft.paymentId,p_paid_on:paid>0?val('manualPaidOn'):null,p_paid_amount:paid,p_payment_method:val('manualMethod'),p_proof_path:path};await rest('rpc/om_create_manual_booking',{method:'POST',body:JSON.stringify(payload)});$('manualBookingModal').classList.remove('open');manualDraft=null;try{await waitCommercialRefresh();document.querySelector('[data-section="reservas"]').click();$('statusFilter').value='all';renderRows();if(bookings.some(b=>b.id===payload.p_id))window.openBooking(payload.p_id);else alert('Reserva guardada. Actualizá el panel para verla.')}catch(_){alert('Reserva guardada. Actualizá el panel para verla.')}}catch(err){msg.textContent=err.message+' · Si el archivo se subió, se conserva para reintentar.'}finally{btn.disabled=false}}
+function renderBookingCommercial(b){const rows=bookingPayments(b.id),net=paymentNet(rows),confirmation=confirmationDate(b),isManual=(b.booking_channel||'web')!=='web',editable=!['completed','cancelled','rejected'].includes(b.status)&&!isExpiredBooking(b),canPay=['confirmed','completed','cancelled'].includes(b.status),existingProof=b.proof_path&&!rows.some(p=>p.proof_path===b.proof_path),today=localDate();return `
+<div class="detail-grid"><div class="detail"><span>Canal</span><strong>${safeHtml(channelName(b.booking_channel))}</strong><div class="small">Confirmación: ${confirmation?fmt(confirmation):'Sin fecha registrada'}</div></div><div class="field"><label>Origen comercial</label><select id="editCommercialSource">${optMarkup(SOURCES,b.commercial_source||'unknown')}</select><button class="btn secondary" id="saveCommercialSource" type="button" style="margin-top:6px">Guardar origen</button></div></div>
+
+${b.status==='pending'&&b.proof_path?`<div class="notice"><strong>Validá el cobro antes de confirmar.</strong><div class="grid2" style="margin-top:10px"><div class="field"><label>Importe efectivamente acreditado (ARS)</label><input type="number" min="1" max="${Number(b.total_amount)}" step="1" id="confirmPaid" value="${Number(b.deposit_amount)}"></div><div class="field"><label>Fecha de acreditación</label><input type="date" id="confirmPaidOn" value="${today}" max="${today}"></div><div class="field"><label>Medio</label><select id="confirmMethod">${optMarkup(METHODS,'transfer')}</select></div></div></div>`:''}
+<h4>Cobros registrados</h4>
+${paymentsError?`<p class="notice error">${safeHtml(paymentsError)}</p>`:rows.length?`<div class="detail-grid"><div class="detail"><span>Neto cobrado</span><strong>${ARS(net)}</strong></div><div class="detail"><span>Saldo según registro</span><strong>${ARS(Number(b.total_amount)-net)}</strong></div></div><div class="history" style="margin-top:10px">${rows.map(p=>`<div class="history-item"><strong>${fmt(p.paid_on)} · ${safeHtml(KINDS[p.kind])} · ${p.kind==='refund'?'−':''}${ARS(p.amount)}</strong><span class="small">${safeHtml(METHODS[p.method])}</span> ${proofButton(p.proof_path)}</div>`).join('')}</div>`:'<p class="small">Sin cobros registrados. Si es una reserva histórica, verificá la acreditación antes de cargarla.</p>'}
+${canPay&&!paymentsError?`<form id="addPaymentForm" class="rate-period-form"><h4>Registrar cobro o devolución</h4><div class="grid2"><div class="field"><label for="newPaidAmount">Importe (ARS)</label><input id="newPaidAmount" type="number" min="1" max="2147483647" step="1" value="${existingProof?Number(b.deposit_amount):''}" required></div><div class="field"><label for="newPaidOn">Fecha real de acreditación</label><input id="newPaidOn" type="date" value="${existingProof?'':today}" max="${today}" required></div><div class="field"><label>Concepto</label><select id="newPaidKind">${optMarkup(KINDS,rows.length?'balance':'deposit')}</select></div><div class="field"><label>Medio</label><select id="newPaidMethod">${optMarkup(METHODS,'transfer')}</select></div></div>${existingProof?'<label style="display:block;margin:12px 0"><input id="reusePaymentProof" type="checkbox" checked> Usar comprobante original de la reserva</label>':''}<div class="field"><label>Adjuntar otro comprobante (opcional)</label><input id="newPaidProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div><div id="paymentMsg" role="status"></div><button id="savePayment" class="btn primary" type="submit" style="margin-top:12px">Registrar movimiento</button></form>`:''}`}
+function bindBookingCommercial(b){if($('saveCommercialSource'))$('saveCommercialSource').onclick=async()=>{const btn=$('saveCommercialSource');btn.disabled=true;try{const saved=await rest(`bookings?id=eq.${b.id}`,{method:'PATCH',body:JSON.stringify({commercial_source:$('editCommercialSource').value})});if(!saved?.length)throw Error('No se pudo guardar el origen');await waitCommercialRefresh();alert('Origen actualizado.')}catch(e){alert(e.message)}finally{btn.disabled=false}};if($('addPaymentForm')){$('addPaymentForm').onsubmit=e=>saveBookingPayment(e,b);$('newPaidProof').onchange=()=>{if($('reusePaymentProof')&&$('newPaidProof').files.length)$('reusePaymentProof').checked=false}}}
+async function saveBookingPayment(e,b){e.preventDefault();const btn=$('savePayment'),msg=$('paymentMsg');if(btn.disabled)return;const amount=Number($('newPaidAmount').value),date=$('newPaidOn').value,kind=$('newPaidKind').value,method=$('newPaidMethod').value;if(!isMoney(amount)||!date||date>localDate()){msg.textContent='Revisá el importe y la fecha de acreditación.';return}btn.disabled=true;msg.textContent='Guardando…';if(!modalPaymentDraft)modalPaymentDraft={id:crypto.randomUUID()};try{const file=$('newPaidProof').files[0],path=file?await uploadCommercialProof(b.id,file,modalPaymentDraft):$('reusePaymentProof')?.checked?b.proof_path:null;await rest('rpc/om_add_booking_payment',{method:'POST',body:JSON.stringify({p_id:modalPaymentDraft.id,p_booking_id:b.id,p_paid_on:date,p_amount:amount,p_kind:kind,p_method:method,p_proof_path:path})});modalPaymentDraft=null;try{await waitCommercialRefresh();if($('paymentMsg'))$('paymentMsg').textContent='Movimiento registrado.';}catch(_){alert('Movimiento guardado. Actualizá el panel.')}}catch(err){msg.textContent=err.message}finally{btn.disabled=false}}
+async function confirmWebWithPayment(b){const btn=$('confirmBtn'),amount=Number($('confirmPaid').value),date=$('confirmPaidOn').value,method=$('confirmMethod').value;if(btn.disabled)return;if(!isMoney(amount)||amount>Number(b.total_amount)||!date||date>localDate())return alert('Revisá el importe y la fecha de acreditación.');btn.disabled=true;if(!webPaymentId)webPaymentId=crypto.randomUUID();try{await rest('rpc/om_confirm_web_booking',{method:'POST',body:JSON.stringify({p_booking_id:b.id,p_payment_id:webPaymentId,p_paid_on:date,p_amount:amount,p_method:method})});void sendConfirmedBookingAnalytics(b.id);let mailWarning='';try{await triggerBookingEmail(b.id,'booking_confirmed')}catch(e){mailWarning='Reserva y cobro confirmados; no se pudo enviar el correo automático.'}try{await waitCommercialRefresh();if(mailWarning)alert(mailWarning)}catch(_){alert('Reserva y cobro confirmados. Actualizá el panel. '+mailWarning)}}catch(e){alert('No se pudo confirmar: '+e.message)}finally{btn.disabled=false}}
+function renderCommercial(){if(!$('commercialMonth'))return;const month=$('commercialMonth').value||localDate().slice(0,7),filter=$('commercialSourceFilter').value||'all';const allConfirmed=bookings.filter(b=>['confirmed','completed'].includes(b.status)),arr=allConfirmed.filter(b=>confirmationDate(b)?.startsWith(month)),shown=arr.filter(b=>filter==='all'||(b.commercial_source||'unknown')===filter),mov=payments.filter(p=>p.paid_on.startsWith(month)),gross=arr.reduce((s,b)=>s+Number(b.total_amount),0),paid=paymentNet(mov),meta=arr.filter(b=>['meta_messages','meta_web'].includes(b.commercial_source)).reduce((s,b)=>s+Number(b.total_amount),0);$('commercialSummary').innerHTML=[['Reservas generadas',arr.length],['Valor confirmado',ARS(gross)],['Cobros netos registrados',paymentsError?'No disponible':ARS(paid)],['Valor con origen Meta registrado',ARS(meta)]].map(([l,v])=>`<div class="card stat"><span class="small">${l}</span><strong>${v}</strong></div>`).join('');const missing=allConfirmed.filter(b=>!confirmationDate(b)).length;$('commercialNotice').textContent=[paymentsError,'Los cobros históricos que aún no fueron cargados no se estiman ni se incluyen. Reservas canceladas excluidas del valor confirmado. El origen desconocido no se atribuye a publicidad.',missing?`${missing} reserva(s) sin fecha de confirmación histórica quedan fuera de este informe.`:''].filter(Boolean).join(' ');$('commercialBookings').innerHTML=shown.length?`<table class="table" style="min-width:620px"><thead><tr><th>Huésped</th><th>Confirmación</th><th>Canal / origen</th><th>Estadía</th><th>Total</th><th></th></tr></thead><tbody>${shown.sort((a,b)=>confirmationDate(b).localeCompare(confirmationDate(a))).map(b=>`<tr><td>${safeHtml(b.guest_name)}</td><td>${fmt(confirmationDate(b))}</td><td>${safeHtml(channelName(b.booking_channel))}<br>${safeHtml(sourceName(b.commercial_source))}</td><td>${fmt(b.checkin)} – ${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td><button class="btn secondary" data-commercial-booking="${b.id}">Abrir</button></td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin reservas confirmadas en el período para este filtro.</p>';$('commercialPayments').innerHTML=paymentsError?`<p>${safeHtml(paymentsError)}</p>`:mov.length?`<table class="table" style="min-width:620px"><thead><tr><th>Fecha</th><th>Huésped</th><th>Concepto / medio</th><th>Importe</th><th>Comprobante</th></tr></thead><tbody>${mov.map(p=>`<tr><td>${fmt(p.paid_on)}</td><td><button class="btn ghost" data-commercial-booking="${p.booking_id}">${safeHtml(bookings.find(b=>b.id===p.booking_id)?.guest_name||'Reserva')}</button></td><td>${safeHtml(KINDS[p.kind])}<br>${safeHtml(METHODS[p.method])}</td><td>${p.kind==='refund'?'−':''}${ARS(p.amount)}</td><td>${proofButton(p.proof_path)||'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Sin movimientos registrados en el mes.</p>'}
+window.openManualBooking=openManualBooking;
+$('newManualBooking').onclick=()=>openManualBooking();
+$('closeManualBooking').onclick=()=>{if(!$('saveManualBooking').disabled)$('manualBookingModal').classList.remove('open')};
+$('manualBookingForm').onsubmit=saveManualBooking;
+$('manualCheckin').onchange=()=>{const a=$('manualCheckin').value;if(a){$('manualCheckout').min=isoAddDays(a,1);if($('manualCheckout').value<=a)$('manualCheckout').value=isoAddDays(a,1)}};
+$('commercialMonth').value=localDate().slice(0,7);
+$('commercialSourceFilter').innerHTML='<option value="all">Todos</option>'+optMarkup(SOURCES,'');
+$('commercialMonth').onchange=renderCommercial;
+$('commercialSourceFilter').onchange=renderCommercial;
+document.addEventListener('click',event=>{const p=event.target.closest('[data-commercial-proof]');if(p)openProof(p.dataset.commercialProof);const b=event.target.closest('[data-commercial-booking]');if(b)window.openBooking(b.dataset.commercialBooking);});
