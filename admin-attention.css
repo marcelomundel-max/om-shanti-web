@@ -1,0 +1,19 @@
+/* Avisos del panel. No cambia el diseño de las otras secciones. */
+.admin-header-buttons{display:inline-flex;gap:8px;align-items:center;vertical-align:middle;}
+.topbar #attentionBtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;flex-shrink:0;color:#435536;background:#f6f1e7;border:1px solid #d7cfbd;}
+#attentionBtn:focus-visible,#attentionDialog button:focus-visible{outline:2px solid #758466;outline-offset:2px}
+.attention-badge{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:999px;background:#a83232;color:#fff;display:grid;place-items:center;padding:0 4px;font:700 11px/1 Inter,system-ui,sans-serif;border:1px solid #fffdf8;}
+.attention-badge.unknown{background:#7a661f;}
+#attentionDialog{width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 32px);padding:20px;border:1px solid #ded7c6;border-radius:20px;background:#fffdf8;color:#20251c;box-shadow:0 15px 55px #1f292044;overflow:auto;}
+#attentionDialog::backdrop{background:#18261f80;}
+#attentionDialog:not([open]){display:none;}
+.attention-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.attention-heading h2{font-size:26px;margin:0;line-height:1.1;}
+#attentionClose{font-size:23px;line-height:1;padding:7px 12px;}
+#attentionStatus{margin:12px 0;}
+.attention-list{display:grid;gap:7px;}
+.attention-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 13px;background:#f5f2e9;border:1px solid #ded7c6;color:#20251c;border-radius:12px;font:inherit;font-size:14px;cursor:pointer;}
+.attention-list button:disabled{cursor:default;color:#686d64;}
+.attention-list strong{font-size:17px;flex-shrink:0;color:#30452c;}
+@media(max-width:650px){.admin-header-buttons{gap:6px}.topbar #attentionBtn{width:38px;height:38px;}.topbar>div:last-child{min-width:0}.topbar .brand{min-width:0;flex:1 1 auto!important}.topbar .brand small{overflow-wrap:normal;white-space:normal}.topbar #adminEmail{max-width:100%;}}
+@media(max-width:380px){.topbar .brand{font-size:15px!important}.topbar .brand small{letter-spacing:.12em!important}.topbar #attentionBtn{width:34px;height:34px}.topbar #logoutBtn{padding:5px 7px!important}}
