@@ -87,7 +87,7 @@ $('forgotPasswordBtn').onclick=async()=>{
   }
 };
 
-$('logoutBtn').onclick=()=>{stopAutoRefresh();clearSession();location.reload()};
+$('logoutBtn').onclick=async()=>{stopAutoRefresh();$('logoutBtn').disabled=true;try{if(typeof window.disableAdminPushBeforeLogout==='function')await window.disableAdminPushBeforeLogout();}finally{clearSession();location.reload()}};
 async function showApp(){$('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('adminEmail').textContent=user?.email||''}
 
 async function getSignedProofUrl(path,bucket='booking-proofs'){
