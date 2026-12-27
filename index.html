@@ -315,7 +315,7 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
 })();
 </script>
 <script>
-/* Promociones vigentes del motor; solo lectura pública, sin tarifas temporales. */
+/* Promociones activas actuales y futuras; solo lectura pública, sin tarifas temporales. */
 (async function(){
   const banner=document.getElementById('promoBanner');
   if(!banner)return;
@@ -323,11 +323,11 @@ document.getElementById('quickShare').addEventListener('click',async()=>{
     const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
     const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
     const today=v.year+'-'+v.month+'-'+v.day;
-    const response=await fetch('https://gptevruejeluzmnrfkks.supabase.co/rest/v1/stay_discounts?select=minimum_nights,discount_percent,start_date,end_date&active=eq.true&start_date=lte.'+today+'&end_date=gte.'+today+'&order=minimum_nights.asc,discount_percent.desc',{cache:'no-store',headers:{apikey:"sb_publishable_msDkHKMUawuS-S6uqn5FbA_vsoaK3mJ"}});
+    const response=await fetch('https://gptevruejeluzmnrfkks.supabase.co/rest/v1/stay_discounts?select=minimum_nights,discount_percent,start_date,end_date&active=eq.true&end_date=gte.'+today+'&order=minimum_nights.asc,discount_percent.desc',{cache:'no-store',headers:{apikey:"sb_publishable_msDkHKMUawuS-S6uqn5FbA_vsoaK3mJ"}});
     if(!response.ok)return;
     const data=await response.json();
     if(!Array.isArray(data))return;
-    const promos=data.filter(p=>Number.isInteger(Number(p.minimum_nights))&&Number(p.minimum_nights)>0&&Number(p.discount_percent)>0&&Number(p.discount_percent)<100&&p.start_date<=today&&p.end_date>=today);
+    const promos=data.filter(p=>Number.isInteger(Number(p.minimum_nights))&&Number(p.minimum_nights)>0&&Number(p.discount_percent)>0&&Number(p.discount_percent)<100&&typeof p.start_date==='string'&&typeof p.end_date==='string'&&p.start_date<=p.end_date&&p.end_date>=today);
     if(!promos.length)return;
     const fmt=new Intl.NumberFormat('es-AR',{maximumFractionDigits:2});
     const day=d=>d.split('-').reverse().join('/');
