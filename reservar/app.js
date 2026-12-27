@@ -147,7 +147,7 @@ function bestStayDiscount(a,b,nights) {
     .sort((x,y)=>Number(y.discount_percent)-Number(x.discount_percent)||Number(y.minimum_nights)-Number(x.minimum_nights)||Number(y.id)-Number(x.id))[0]||null;
 }
 
-function localEstimate(a,b,g) {
+function localEstimate(a,b,g,optionalLateCheckout=false) {
   const nights = nightsBetween(a,b);
   let d = new Date(a+'T12:00:00');
   let base = 0;
@@ -166,9 +166,12 @@ function localEstimate(a,b,g) {
   }
 
   const arrivalRate = rateForDate(a);
-  const lateCheckout = isWeekendOneNight(a,b);
+  const lateCheckout = isWeekendOneNight(a,b) || optionalLateCheckout;
+  const lastNight = isoAddDays(b,-1);
+  const lateRate = rateForDate(lastNight);
+  const lateWeekend = [0,4,5,6].includes(new Date(lastNight+'T12:00:00').getDay());
   const lateCheckoutAmount = lateCheckout
-    ? Number(arrivalRate.late_checkout_weekend || 0)
+    ? Number((lateWeekend ? lateRate.late_checkout_weekend : lateRate.late_checkout_weekday) || 0)
     : 0;
 
   const originalAmount=base+extra+lateCheckoutAmount;
@@ -197,9 +200,9 @@ function renderSummary() {
 
   $('summary').innerHTML = `
     <div class="summary-row"><span>Ingreso</span><strong>${fmt(selectedQuote.checkin)}</strong></div>
-    <div class="summary-row"><span>Salida</span><strong>${fmt(selectedQuote.checkout)}</strong></div>
+    <div class="summary-row"><span>Salida</span><strong>${fmt(selectedQuote.checkout)} · ${selectedQuote.lateCheckout?"20:00":"11:00"} hs</strong></div>
     <div class="summary-row"><span>Noches</span><strong>${selectedQuote.nights}</strong></div>
-    ${selectedQuote.lateCheckout ? `<div class="summary-row"><span>Modalidad</span><strong>1 noche + late checkout</strong></div>` : ''}
+    ${selectedQuote.lateCheckout ? `<div class="summary-row"><span>Modalidad</span><strong>Late checkout hasta las 20:00 hs</strong></div>` : ''}
     <div class="summary-row"><span>Huéspedes</span><strong>${selectedQuote.guests}</strong></div>
     <div class="summary-row"><span>Tarifa base</span><strong>${ARS(selectedQuote.base)}</strong></div>
     ${selectedQuote.extra ? `<div class="summary-row"><span>Huéspedes adicionales</span><strong>${ARS(selectedQuote.extra)}</strong></div>` : ''}
@@ -311,7 +314,9 @@ async function restorePendingBookingFromUrl() {
     name: recovered.unit || 'Cabaña'
   };
 
-  const est = localEstimate(recovered.checkin, recovered.checkout, Number(recovered.guests));
+  const est = localEstimate(recovered.checkin, recovered.checkout, Number(recovered.guests),Boolean(recovered.late_checkout));
+  if(recovered.late_checkout_amount!=null) est.lateCheckoutAmount=Number(recovered.late_checkout_amount);
+  if(recovered.original_amount!=null) {est.extra=0;est.base=Number(recovered.original_amount)-est.lateCheckoutAmount;}
   selectedQuote = {
     checkin: recovered.checkin,
     checkout: recovered.checkout,
@@ -531,11 +536,19 @@ $('searchBtn').onclick = async () => {
     const a=$('checkin').value,b=$('checkout').value,g=+$('guests').value;
     $('searchBtn').textContent='Consultando disponibilidad…';
 
-    const {data,error}=await db.rpc('check_availability',{p_checkin:a,p_checkout:b});
-    if(error) throw error;
-
     const est=localEstimate(a,b,g);
-    selectedQuote={checkin:a,checkout:b,guests:g,...est};
+    const args={p_checkin:a,p_checkout:b};
+    const [regular,late]=await Promise.all([
+      db.rpc('check_availability_with_late_checkout',{...args,p_late_checkout:false}),
+      est.lateCheckout ? Promise.resolve({data:[],error:null}) : db.rpc('check_availability_with_late_checkout',{...args,p_late_checkout:true})
+    ]);
+    if(regular.error) throw regular.error;
+    if(late.error) console.warn('No pudimos consultar late checkout:',late.error);
+    const data=regular.data||[];
+    const baseQuote={checkin:a,checkout:b,guests:g,...est};
+    const lateQuote={checkin:a,checkout:b,guests:g,...localEstimate(a,b,g,true)};
+    const lateUnits=new Set((late.data||[]).filter(x=>x.available).map(x=>x.unit_id));
+    selectedQuote=baseQuote;
 
     $('stayLabel').textContent = est.lateCheckout
       ? `${fmt(a)} → ${fmt(b)} · 1 noche + late checkout · ${g} huésped${g!==1?'es':''}`
@@ -549,12 +562,15 @@ $('searchBtn').onclick = async () => {
     window.omBookingAnalytics?.('search_availability',{available_units:availableGalleryUnits.size,nights:est.nights});
     $('unitList').innerHTML=(config.units||[]).map(u=>{
       const av=data.find(x=>x.unit_id===u.id), ok=av&&av.available;
-      return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">Total de la estadía</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}</div></article>`;
+      const optionalLate=ok&&!est.lateCheckout&&lateUnits.has(u.id);
+      const lateOption=optionalLate?'<div style="margin-top:12px;padding-top:12px;border-top:1px solid #ddd"><strong>¿Querés disfrutar hasta las 20 hs?</strong><p class="small">Late checkout '+ARS(lateQuote.lateCheckoutAmount)+(lateQuote.discountAmount>est.discountAmount?' · descuento aplicado al total':'')+'</p><button type="button" class="btn secondary selectLateUnit" data-unit="'+u.id+'">Elegir con late checkout · '+ARS(lateQuote.total)+'</button></div>':(ok&&!est.lateCheckout?'<p class="small">Salida a las 11 hs · Late checkout no disponible.</p>':'');
+      return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">Total de la estadía</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}${lateOption}</div></article>`;
     }).join('');
 
     $('availability').classList.remove('hidden');
     $('bookingFlow').classList.add('hidden');
-    document.querySelectorAll('.selectUnit').forEach(btn=>btn.onclick=()=>selectUnit(btn.dataset.unit));
+    document.querySelectorAll('.selectUnit').forEach(btn=>btn.onclick=()=>selectUnit(btn.dataset.unit,baseQuote));
+    document.querySelectorAll('.selectLateUnit').forEach(btn=>btn.onclick=()=>selectUnit(btn.dataset.unit,lateQuote));
     document.querySelectorAll('[data-gallery]').forEach(btn=>btn.onclick=()=>openGallery(btn.dataset.gallery,btn));
     $('availability').scrollIntoView({behavior:'smooth'});
   } catch(e) {
@@ -565,7 +581,8 @@ $('searchBtn').onclick = async () => {
   }
 };
 
-function selectUnit(id) {
+function selectUnit(id,quote=selectedQuote) {
+  selectedQuote={...quote};
   selectedUnit=config.units.find(u=>u.id===id);
   if(typeof window.fbq === 'function') window.fbq('track', 'InitiateCheckout', {content_category:'alojamiento',currency:'ARS'});
   window.omBookingAnalytics?.('begin_checkout',{currency:'ARS',value:Number(selectedQuote?.total||0),items:[{item_id:String(id),item_name:selectedUnit.name,quantity:1}]});
@@ -643,7 +660,7 @@ $('continueBtn').onclick=async()=>{
   $('continueBtn').disabled=true;
   $('continueBtn').textContent='Reservando las fechas…';
   try {
-    const { data: result, error: createError } = await db.rpc('create_booking_request', {
+    const { data: result, error: createError } = await db.rpc('create_booking_request_with_late_checkout', {
       p_unit_id: selectedUnit.id,
       p_guest_name: $('name').value.trim(),
       p_guest_email: $('email').value.trim(),
@@ -651,6 +668,7 @@ $('continueBtn').onclick=async()=>{
       p_checkin: selectedQuote.checkin,
       p_checkout: selectedQuote.checkout,
       p_guests: selectedQuote.guests,
+      p_late_checkout: selectedQuote.lateCheckout,
       p_pet: $('pet').value === 'true',
       p_notes: $('notes').value.trim() || null
     });

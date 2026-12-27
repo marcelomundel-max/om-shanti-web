@@ -281,8 +281,9 @@ function renderModal(){
  $('mBody').innerHTML=`
  ${expired?'<div class="notice" style="margin-bottom:14px"><strong>Reserva vencida.</strong> Las fechas ya fueron liberadas. Si la operación se cerró por otro canal, podés recuperar la solicitud sin duplicarla.</div>':''}
  <div class="detail-grid"><div class="detail"><span>Estado</span><strong>${bookingLabel(b)}</strong></div><div class="detail"><span>Importes</span><strong>${ARS(b.total_amount)}</strong><div class="small">Seña ${ARS(b.deposit_amount)}</div></div><div class="detail"><span>Contacto</span><strong>${safeHtml(b.guest_email||'—')}</strong><div class="small">${safeHtml(b.guest_phone||'—')}</div></div><div class="detail"><span>Comprobante</span>${b.proof_path?`<strong>Archivo recibido ✓</strong><div style="margin-top:8px"><button class="btn secondary" data-commercial-proof="${safeHtml(b.proof_path)}">Abrir comprobante</button></div>`:'<strong>Todavía no cargado</strong>'}</div></div>
- <h3>${expired?'Datos de la reserva':'Modificar reserva'}</h3><div class="detail-grid"><div class="field"><label>Ingreso</label><input id="eIn" type="date" value="${b.checkin}" ${editable?'':'disabled'}></div><div class="field"><label>Salida</label><input id="eOut" type="date" value="${b.checkout}" ${editable?'':'disabled'}></div><div class="field"><label>Huéspedes</label><select id="eGuests" ${editable?'':'disabled'}>${[1,2,3,4].map(n=>`<option ${n===b.guests?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>Cabaña</label><select id="eUnit" ${editable?'':'disabled'}><option value="rustic" ${b.unit_id==='rustic'?'selected':''}>Rustic</option><option value="zen" ${b.unit_id==='zen'?'selected':''}>Zen</option></select></div></div>
+ <h3>${expired?'Datos de la reserva':'Modificar reserva'}</h3><div class="detail-grid"><div class="field"><label>Ingreso</label><input id="eIn" type="date" value="${b.checkin}" ${editable?'':'disabled'}></div><div class="field"><label>Salida · ${b.late_checkout?'20:00':'11:00'} hs</label><input id="eOut" type="date" value="${b.checkout}" ${editable?'':'disabled'}></div><div class="field"><label>Huéspedes</label><select id="eGuests" ${editable?'':'disabled'}>${[1,2,3,4].map(n=>`<option ${n===b.guests?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>Cabaña</label><select id="eUnit" ${editable?'':'disabled'}><option value="rustic" ${b.unit_id==='rustic'?'selected':''}>Rustic</option><option value="zen" ${b.unit_id==='zen'?'selected':''}>Zen</option></select></div></div>
  ${(b.booking_channel||'web')!=='web'&&editable?`<div class="grid2" style="margin:12px 0"><div class="field"><label>Valor total acordado (ARS)</label><input type="number" id="eManualTotal" min="0" max="2147483647" step="1" value="${Number(b.total_amount)}"></div><label style="align-self:center"><input id="eManualLate" type="checkbox" ${b.late_checkout?'checked':''}> Late checkout</label></div>`:''}
+  ${(b.booking_channel||'web')==='web'?`<label style="display:block;margin:12px 0"><input id="eWebLate" type="checkbox" ${b.late_checkout?'checked':''} ${editable?'':'disabled'}> Late checkout hasta las 20 hs</label>`:''}
   ${editable?'<button class="btn secondary" id="saveEdit" style="margin-top:12px">Guardar cambios</button>':''}
  <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${canRecoverWebBooking(b)?'<button class="btn primary" id="recoverExpiredBtn">Recuperar como reserva manual</button>':''}${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${canCancelBooking(b)?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button>':''}${b.status==='confirmed'?'<button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
  ${renderCancellationFields(b)}<div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label>Motivo del rechazo</label><textarea id="rejectReason"></textarea></div><button class="btn danger" id="doReject" style="margin-top:10px">Rechazar reserva</button></div>
@@ -399,7 +400,7 @@ function rateForDate(iso){
   });
   return matches[0]||rates;
 }
-function calc(a,b,g){
+function calc(a,b,g,optionalLate=false){
   const n=nightsBetween(a,b);
   let d=new Date(a+'T12:00:00'),base=0,extra=0;
   for(let i=0;i<n;i++){
@@ -409,15 +410,21 @@ function calc(a,b,g){
     d.setDate(d.getDate()+1);
   }
   const arrivalRate=rateForDate(a);
-  const lateCheckout=isWeekendOneNight(a,b);
-  const lateAmount=lateCheckout?Number(arrivalRate.late_checkout_weekend||0):0;
-  const total=base+extra+lateAmount;
+  const lateCheckout=isWeekendOneNight(a,b)||optionalLate;
+  const lastNight=isoAddDays(b,-1), lateRate=rateForDate(lastNight);
+  const lateWeekend=[0,4,5,6].includes(new Date(lastNight+'T12:00:00').getDay());
+  const lateAmount=lateCheckout?Number((lateWeekend?lateRate.late_checkout_weekend:lateRate.late_checkout_weekday)||0):0;
+  const originalAmount=base+extra+lateAmount;
+  const discount=(stayDiscounts||[]).filter(d=>d.active!==false&&n>=Number(d.minimum_nights)&&a>=d.start_date&&lastNight<=d.end_date).sort((x,y)=>Number(y.discount_percent)-Number(x.discount_percent)||Number(y.minimum_nights)-Number(x.minimum_nights)||Number(y.id)-Number(x.id))[0];
+  const discountPercent=Number(discount?.discount_percent||0),discountAmount=Math.round(originalAmount*discountPercent/100);
+  const total=originalAmount-discountAmount;
   const depositPercent=Number(arrivalRate.deposit_percent??rates.deposit_percent);
   return{
     total,
     deposit:Math.round(total*depositPercent/100),
     lateCheckout,
     lateAmount,
+    originalAmount,discountPercent,discountAmount,stayDiscountId:discount?.id||null,
     blockedUntil:lateCheckout?isoAddDays(b,1):null
   };
 }
@@ -433,10 +440,13 @@ async function saveEdit(){
   if(isExpiredBooking(current))return alert('Esta reserva está vencida y es solo de consulta.');
   const a=$('eIn').value,b=$('eOut').value,g=+$('eGuests').value,u=$('eUnit').value;
   if(!a||!b||b<=a)return alert('Revisá las fechas.');
-  if(conflicts(u,a,b,current.id,(current.booking_channel||'web')!=='web'?!!$('eManualLate').checked:undefined))return alert('Hay una superposición con otra reserva o bloqueo.');
   const isManual=(current.booking_channel||'web')!=='web';
-  const q=isManual?null:calc(a,b,g);
-  const manualPrice=isManual?Number($('eManualTotal').value):q.total;
+  const requestedLate=isManual?!!$('eManualLate').checked:!!$('eWebLate').checked;
+  const q=isManual?null:calc(a,b,g,requestedLate);
+  const finalLate=isManual?requestedLate:q.lateCheckout;
+  if(conflicts(u,a,b,current.id,finalLate))return alert('Hay una superposición con otra reserva o bloqueo.');
+  const sameWebQuote=!isManual&&a===current.checkin&&b===current.checkout&&g===Number(current.guests)&&finalLate===Boolean(current.late_checkout);
+  const manualPrice=isManual?Number($('eManualTotal').value):sameWebQuote?current.total_amount:q.total;
   if(isManual&&(!$('eManualTotal').value||!Number.isInteger(manualPrice)||manualPrice<0||manualPrice>2147483647))return alert('Revisá el valor total acordado.');
   const detail=`${current.checkin}→${current.checkout} / ${current.unit_id} → ${a}→${b} / ${u}`;
   await patchBooking({
@@ -445,9 +455,10 @@ async function saveEdit(){
     guests:g,
     unit_id:u,
     total_amount:manualPrice,
-    deposit_amount:isManual?Math.min(current.deposit_amount,manualPrice):q.deposit,
-    late_checkout:isManual?!!$('eManualLate').checked:q.lateCheckout,
-    blocked_until:isManual?($('eManualLate').checked?isoAddDays(b,1):null):q.blockedUntil
+    deposit_amount:isManual?Math.min(current.deposit_amount,manualPrice):sameWebQuote?current.deposit_amount:q.deposit,
+    late_checkout:finalLate,
+    blocked_until:finalLate?isoAddDays(b,1):null,
+    ...(!isManual&&!sameWebQuote?{late_checkout_amount:q.lateAmount,original_amount:q.originalAmount,discount_percent:q.discountPercent,discount_amount:q.discountAmount,stay_discount_id:q.stayDiscountId}:{})
   },'Reserva modificada',detail)
 }
 $('closeModal').onclick=()=>$('bookingModal').classList.remove('open');
