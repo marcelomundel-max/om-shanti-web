@@ -126,7 +126,33 @@ function pendingStage(b){if(b.status!=='pending')return null;if(b.proof_path)ret
 function bookingLabel(b){return pendingStage(b)||statusLabel(b.status)}
 function active(b){if(b.status==='confirmed')return true;if(b.status==='pending'&&b.proof_path)return true;if(b.status==='pending')return !b.expires_at||new Date(b.expires_at)>new Date();return false}
 function canRecoverWebBooking(b){return (b?.booking_channel||'web')==='web'&&isExpiredBooking(b)&&!b.confirmed_on&&!paymentsError&&bookingPayments(b.id).length===0}
-function isExpiredBooking(b){return b?.status==='pending'&&!b?.proof_path&&!!b?.expires_at&&new Date(b.expires_at)<=new Date()}
+function isExpiredBooking(b){return b?.status==='pending'&&!b?.proof_path&&new Date(b.expires_at||new Date(new Date(b.created_at).getTime()+7200000))<=new Date()}
+function canRejectWaiting(b){return b?.status==='pending'&&(b.booking_channel||'web')==='web'&&!b.proof_path&&!b.confirmed_on&&!isExpiredBooking(b)}
+function canCopyPendingLink(b){return canRejectWaiting(b)&&!!b.payment_recovery_token}
+async function copyPendingBookingLink(b){
+  const btn=$('copyPendingLink');if(btn?.disabled)return;btn.disabled=true;
+  try {
+    const rows=await rest('bookings?id=eq.'+b.id+'&select=id,status,booking_channel,confirmed_on,proof_path,expires_at,created_at,payment_recovery_token');
+    const fresh=rows?.[0];if(!canCopyPendingLink(fresh))throw Error('La solicitud dejó de estar vigente. Actualizá el panel.');
+    const url='https://cabanasomshanti.com/reservar/?token='+encodeURIComponent(fresh.payment_recovery_token);
+    try {await navigator.clipboard.writeText(url);btn.textContent='¡Enlace copiado!';}catch(_){window.prompt('Copiá este enlace para enviárselo al huésped:',url);}
+  }catch(e){alert(e.message)}finally{btn.disabled=false}
+}
+async function rejectWaitingBooking(b){
+  const reason=$('rejectReason').value.trim(),btn=$('doReject');
+  if(btn.disabled)return;
+  if(!reason||reason.length>500)return alert('Indicá un motivo interno (hasta 500 caracteres).');
+  if(!confirm('¿Rechazar esta solicitud y liberar la cabaña ahora? El enlace de pago quedará invalidado.'))return;
+  btn.disabled=true;
+  try{
+    await rest('rpc/om_reject_waiting_booking',{method:'POST',body:JSON.stringify({p_booking_id:b.id,p_reason:reason})});
+  }catch(e){alert('No se pudo rechazar: '+e.message);btn.disabled=false;return}
+  let warning='';
+  try{await triggerBookingEmail(b.id,'booking_rejected')}catch(e){warning=' La solicitud quedó rechazada, pero no se pudo enviar el correo automático.'}
+  try{await waitCommercialRefresh();if(current?.id===b.id){current=bookings.find(x=>x.id===b.id)||null;renderModal()}}catch(_){warning+=' Actualizá el panel para ver los cambios.'}
+  alert('Solicitud rechazada. La cabaña y el enlace de pago quedaron liberados e invalidados, respectivamente.'+warning);
+  btn.disabled=false;
+}
 async function loadAll(options={}){
   if(!token || refreshInProgress) return;
   refreshInProgress=true;
@@ -285,13 +311,14 @@ function renderModal(){
  ${(b.booking_channel||'web')!=='web'&&editable?`<div class="grid2" style="margin:12px 0"><div class="field"><label>Valor total acordado (ARS)</label><input type="number" id="eManualTotal" min="0" max="2147483647" step="1" value="${Number(b.total_amount)}"></div><label style="align-self:center"><input id="eManualLate" type="checkbox" ${b.late_checkout?'checked':''}> Late checkout</label></div>`:''}
   ${(b.booking_channel||'web')==='web'?`<label style="display:block;margin:12px 0"><input id="eWebLate" type="checkbox" ${b.late_checkout?'checked':''} ${editable?'':'disabled'}> Late checkout hasta las 20 hs</label>`:''}
   ${editable?'<button class="btn secondary" id="saveEdit" style="margin-top:12px">Guardar cambios</button>':''}
- <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${canRecoverWebBooking(b)?'<button class="btn primary" id="recoverExpiredBtn">Recuperar como reserva manual</button>':''}${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${canCancelBooking(b)?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button>':''}${b.status==='confirmed'?'<button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
- ${renderCancellationFields(b)}<div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label>Motivo del rechazo</label><textarea id="rejectReason"></textarea></div><button class="btn danger" id="doReject" style="margin-top:10px">Rechazar reserva</button></div>
+ <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${canRecoverWebBooking(b)?'<button class="btn primary" id="recoverExpiredBtn">Recuperar como reserva manual</button>':''}${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${canCopyPendingLink(b)?'<button class="btn secondary" id="copyPendingLink">Copiar enlace de pago</button>':''}${canRejectWaiting(b)?'<button class="btn danger" id="rejectBtn">Rechazar solicitud</button>':''}${canCancelBooking(b)?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button>':''}${b.status==='confirmed'?'<button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
+ ${renderCancellationFields(b)}<div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label for="rejectReason">${canRejectWaiting(b)?'Motivo interno del rechazo':'Motivo del rechazo'}</label><textarea id="rejectReason" maxlength="500"></textarea>${canRejectWaiting(b)?'<p class="small">Este motivo queda en el historial interno. El huésped recibe un aviso neutral, sin el motivo.</p>':''}</div><button class="btn danger" id="doReject" style="margin-top:10px">${canRejectWaiting(b)?'Confirmar rechazo y liberar cabaña':'Rechazar reserva'}</button></div>
  <h3>Historial</h3><div class="history">${hist.length?hist.map(h=>`<div class="history-item"><strong>${safeHtml(h.event)}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${safeHtml(h.detail||'')}${h.actor_email?` · Por ${safeHtml(h.actor_email)}`:''}</span></div>`).join(''):'<p class="muted">Sin historial.</p>'}</div>`;
  if($('confirmBtn'))$('confirmBtn').onclick=()=>confirmWebWithPayment(b);
  bindBookingCommercial(b);
- if($('rejectBtn'))$('rejectBtn').onclick=()=>$('rejectBox').classList.remove('hidden');
- if($('doReject'))$('doReject').onclick=async()=>{const r=$('rejectReason').value.trim();if(!r)return alert('Escribí un motivo.');await patchBooking({status:'rejected',cancellation_reason:r},'Reserva rechazada',r)};
+ if($('copyPendingLink'))$('copyPendingLink').onclick=()=>copyPendingBookingLink(b);
+ if($('rejectBtn'))$('rejectBtn').onclick=()=>{$('rejectBox').classList.remove('hidden');$('rejectReason').focus()};
+ if($('doReject'))$('doReject').onclick=async()=>{if(canRejectWaiting(b)){await rejectWaitingBooking(b);return}if(b.status!=='pending'||!b.proof_path)return;const r=$('rejectReason').value.trim();if(!r)return alert('Escribí un motivo.');await patchBooking({status:'rejected',cancellation_reason:r},'Reserva rechazada',r)};
  if($('recoverExpiredBtn'))$('recoverExpiredBtn').onclick=()=>openManualBooking(null,b.id);
  bindCancellationFields(b);
  if($('completeBtn'))$('completeBtn').onclick=()=>changeStatus('completed','Estadía finalizada','');
