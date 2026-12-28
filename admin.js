@@ -15,6 +15,7 @@ let editingStayDiscountId=null;
 let refreshTimer=null, refreshInProgress=false, lastRefreshAt=null;
 let sessionExpiryHandled=false;
 let attentionBookingReady=false, attentionReviewCount=null, attentionReviewRequest=0;
+let attentionReviewKeys=null, attentionReadKeys=new Set(), attentionReadsReady=false, attentionWriting=new Set();
 
 async function authLogin(email,password){
   const r=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password})});
@@ -69,7 +70,7 @@ async function rest(path,opts={}){
   return text?JSON.parse(text):null;
 }
 function saveSession(data){localStorage.setItem('omAdminSession',JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+data.expires_in*1000}))}
-function clearSession(){localStorage.removeItem('omAdminSession');token=null;user=null}
+function clearSession(){localStorage.removeItem('omAdminSession');token=null;user=null;attentionReadKeys.clear();attentionWriting.clear();attentionReadsReady=false;attentionReviewKeys=null;attentionReviewCount=null}
 async function tryRestore(){
   const s=JSON.parse(localStorage.getItem('omAdminSession')||'null'); if(!s||!s.access_token)return false;if(s.expires_at<Date.now()){clearSession();return false;}
   token=s.access_token; try{user=await authUser(token); if(!(await isCurrentAdmin(token))) throw new Error('Usuario no autorizado'); return true}catch(e){clearSession();return false}
@@ -172,6 +173,7 @@ async function loadAll(options={}){
     history=history.filter(h=>visibleBookingIds.has(h.booking_id));
     try{payments=(await allAdminRows('booking_payments?select=*&order=paid_on.desc,id.desc')).filter(p=>visibleBookingIds.has(p.booking_id));paymentsError='';}catch(e){payments=[];paymentsError='No se pudo cargar el registro de cobros: '+e.message;}
     try{[airbnbSummaries,payoneerConversions]=await Promise.all([allAdminRows('airbnb_monthly_summary?select=*&order=month.desc'),allAdminRows('payoneer_conversions?select=*&order=converted_on.desc,id.desc')]);airbnbDataError='';}catch(e){airbnbSummaries=[];payoneerConversions=[];airbnbDataError='No se pudieron consultar Airbnb y Payoneer: '+e.message;}
+    await loadAttentionReads();
     attentionBookingReady=true;
     renderAll();
     if(currentId){
@@ -236,41 +238,92 @@ function attentionBookingCategory(b,now=Date.now()){
   if(!b||b.is_internal_test)return null;
   if(b.status==='pending'){
     if(b.proof_path)return 'payment_review';
-    if(!b.expires_at||new Date(b.expires_at).getTime()>now)return 'payment_waiting';
+    const expires=b.expires_at?Date.parse(b.expires_at):Date.parse(b.created_at)+7200000;
+    if(b.expires_at==='infinity'||expires>now)return 'payment_waiting';
     return null;
   }
   if(commercialClosingKind(b)==='closing_due')return 'closing_due';
   return null;
 }
-function attentionCounts(rows,bookingReady,closingAvailable,reviewCount,now=Date.now()){
-  const counts={payment_waiting:bookingReady?0:null,payment_review:bookingReady?0:null,closing_due:bookingReady&&closingAvailable?0:null,guest_reviews:reviewCount};
+function bookingAttentionKey(b,now=Date.now()){
+  const category=attentionBookingCategory(b,now);
+  return category&&b?.id?category+':'+b.id:null;
+}
+function attentionIsUnread(key){return !!key&&attentionReadsReady&&!attentionReadKeys.has(key)}
+function attentionCounts(rows,bookingReady,closingAvailable,reviewKeys,readKeys,readsReady,now=Date.now()){
+  const counts={payment_waiting:bookingReady?0:null,payment_review:bookingReady?0:null,closing_due:bookingReady&&closingAvailable?0:null,guest_reviews:reviewKeys===null?null:reviewKeys.length};
+  const unread={};
+  for(const [category,count] of Object.entries(counts))unread[category]=count===null||!readsReady?null:0;
   const seen=new Set();
   if(bookingReady)for(const b of rows){
     if(!b?.id||seen.has(b.id))continue;
     seen.add(b.id);
     const category=attentionBookingCategory(b,now);
-    if(category&&counts[category]!==null)counts[category]++;
+    if(category&&counts[category]!==null){
+      counts[category]++;
+      if(unread[category]!==null&&!readKeys.has(category+':'+b.id))unread[category]++;
+    }
   }
-  const known=Object.values(counts).filter(v=>v!==null);
-  return {counts,total:known.reduce((n,v)=>n+v,0),complete:known.length===4};
+  if(unread.guest_reviews!==null)unread.guest_reviews=reviewKeys.filter(key=>!readKeys.has(key)).length;
+  const known=Object.values(counts).filter(v=>v!==null), knownUnread=Object.values(unread).filter(v=>v!==null);
+  return {counts,unread,total:known.reduce((n,v)=>n+v,0),complete:known.length===4,unreadTotal:knownUnread.reduce((n,v)=>n+v,0),unreadComplete:knownUnread.length===4};
+}
+async function loadAttentionReads(){
+  const owner=user?.id;
+  if(!owner||!token){attentionReadsReady=false;return}
+  try{
+    const rows=await allAdminRows('admin_attention_reads?select=item_key&order=item_key.asc',{cache:'no-store'});
+    if(user?.id!==owner||!token)return;
+    // Reads never regress because a refresh started just before a successful insert.
+    for(const row of rows)if(row.item_key)attentionReadKeys.add(row.item_key);
+    attentionReadsReady=true;
+  }catch(e){
+    if(user?.id===owner){attentionReadsReady=false;console.warn('No se pudo verificar la lectura de avisos.')}
+  }
+}
+async function markAttentionRead(keys){
+  const owner=user?.id;
+  if(!owner||!token)return false;
+  const pending=[...new Set(keys)].filter(k=>k&&!attentionReadKeys.has(k)&&!attentionWriting.has(k));
+  if(!pending.length)return true;
+  pending.forEach(k=>attentionWriting.add(k));
+  try{
+    await rest('admin_attention_reads?on_conflict=admin_user_id,item_key',{method:'POST',
+      headers:{Prefer:'resolution=ignore-duplicates,return=minimal,missing=default'},
+      body:JSON.stringify(pending.map(item_key=>({admin_user_id:owner,item_key})))});
+    if(user?.id!==owner||!token)return false;
+    pending.forEach(k=>attentionReadKeys.add(k));
+    renderAttentionBell();renderRows();
+    return true;
+  }catch(e){
+    if(user?.id===owner){console.warn('No se pudo guardar la lectura del aviso.');const status=$('attentionStatus');if(status)status.textContent='No se pudo guardar la lectura. Volvé a abrir el pendiente para reintentar.';}
+    return false;
+  }finally{pending.forEach(k=>attentionWriting.delete(k))}
 }
 function renderAttentionBell(){
   const btn=$('attentionBtn'),badge=$('attentionBadge');
   if(!btn||!badge)return;
-  const result=attentionCounts(bookings,attentionBookingReady,!paymentsError,attentionReviewCount);
+  const result=attentionCounts(bookings,attentionBookingReady,!paymentsError,attentionReviewKeys,attentionReadKeys,attentionReadsReady);
   const ids={payment_waiting:'attentionWaiting',payment_review:'attentionReview',closing_due:'attentionClosing',guest_reviews:'attentionReviews'};
   for(const [key,id] of Object.entries(ids)){
     const el=$(id);if(el)el.textContent=result.counts[key]===null?'—':String(result.counts[key]);
     const link=document.querySelector('[data-attention="'+key+'"]');
     if(link)link.disabled=result.counts[key]===null||result.counts[key]===0;
+    const indicator=$(id+'Unread');
+    if(indicator){const n=result.unread[key];indicator.hidden=n===null||n===0;indicator.textContent=n>0?n+' sin leer':'';}
   }
-  badge.classList.toggle('hidden',result.complete&&result.total===0);
-  badge.classList.toggle('unknown',!result.complete);
-  badge.textContent=result.complete?(result.total>99?'99+':String(result.total)):'?';
-  const label=result.complete?result.total+' pendientes de atención':'Pendientes sin verificar completamente';
-  btn.setAttribute('aria-label',label);
+  badge.classList.toggle('hidden',result.unreadComplete&&result.unreadTotal===0);
+  badge.classList.toggle('unknown',!result.unreadComplete);
+  badge.textContent=result.unreadComplete?(result.unreadTotal>99?'99+':String(result.unreadTotal)):'?';
+  const label=result.unreadComplete?result.unreadTotal+' novedades sin leer · '+result.total+' pendientes de atención':'Novedades sin verificar completamente';
+  btn.setAttribute('aria-label',label);btn.title=label;
   const status=$('attentionStatus');
-  if(status){const msg=result.complete?(result.total?'Total: '+result.total+(result.total===1?' pendiente.':' pendientes.'):'Estás al día. No hay pendientes de atención.'):'Verificación incompleta. '+(result.total?'Hay al menos '+result.total+' pendientes. ':'')+'Actualizá el panel si persiste.';if(status.textContent!==msg)status.textContent=msg;}
+  if(status){
+    const totalText=result.complete?(result.total===0?'Sin pendientes de atención.':result.total+(result.total===1?' pendiente de atención.':' pendientes de atención.')):'Pendientes sin verificar completamente.';
+    const unreadText=result.unreadComplete?(result.unreadTotal===0?'Sin novedades sin leer.':result.unreadTotal+(result.unreadTotal===1?' novedad sin leer.':' novedades sin leer.')):'Lecturas por verificar.';
+    const msg=totalText+' '+unreadText;
+    if(status.textContent!==msg)status.textContent=msg;
+  }
 }
 function openAttentionCategory(category){
   $('attentionDialog').close();
@@ -294,10 +347,10 @@ function renderRows(){
   const f=$('statusFilter').value||'all',closingFilter=['closing_due','historical_review'].includes(f),attentionFilter=['payment_waiting','payment_review'].includes(f),arr=f==='all'?bookings:closingFilter?bookings.filter(x=>commercialClosingKind(x)===f):attentionFilter?bookings.filter(x=>attentionBookingCategory(x)===f):bookings.filter(x=>x.status===f);
   if(closingFilter&&paymentsError){$('rows').innerHTML='<tr><td colspan="7">No se puede verificar el estado de los cobros.</td></tr>';return}
   if((closingFilter||attentionFilter)&&!arr.length){$('rows').innerHTML='<tr><td colspan="7">Sin reservas para revisar.</td></tr>';return}
-  $('rows').innerHTML=arr.map(b=>`<tr><td><strong>${safeHtml(b.guest_name)}</strong><br><span class="small">${safeHtml(b.guest_email||'—')}<br>${safeHtml(b.guest_phone||'—')}<br>${safeHtml(channelName(b.booking_channel))} · ${safeHtml(sourceName(b.commercial_source))}</span></td><td>${b.unit_id==='rustic'?'Rustic':'Zen'}</td><td>${fmt(b.checkin)}<br>${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td>${ARS(b.deposit_amount)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span>${commercialClosingKind(b)==='closing_due'?`<div class="closing-badge">Cierre pendiente · ${ARS(commercialClosingBalance(b))}</div>`:commercialClosingKind(b)==='historical_review'?'<div class="small">Registro histórico por revisar</div>':''}</td><td><button class="btn secondary" onclick="openBooking('${b.id}')">Abrir</button></td></tr>`).join('');
+  $('rows').innerHTML=arr.map(b=>`<tr><td><strong>${safeHtml(b.guest_name)}</strong>${attentionIsUnread(bookingAttentionKey(b))?'<span class="attention-row-unread">Sin leer</span>':''}<br><span class="small">${safeHtml(b.guest_email||'—')}<br>${safeHtml(b.guest_phone||'—')}<br>${safeHtml(channelName(b.booking_channel))} · ${safeHtml(sourceName(b.commercial_source))}</span></td><td>${b.unit_id==='rustic'?'Rustic':'Zen'}</td><td>${fmt(b.checkin)}<br>${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td>${ARS(b.deposit_amount)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span>${commercialClosingKind(b)==='closing_due'?`<div class="closing-badge">Cierre pendiente · ${ARS(commercialClosingBalance(b))}</div>`:commercialClosingKind(b)==='historical_review'?'<div class="small">Registro histórico por revisar</div>':''}</td><td><button class="btn secondary" onclick="openBooking('${b.id}')">Abrir</button></td></tr>`).join('');
 }
 $('statusFilter').onchange=renderRows;
-window.openBooking=id=>{current=bookings.find(x=>x.id===id);webPaymentId=null;modalPaymentDraft=null;renderModal();$('bookingModal').classList.add('open')};
+window.openBooking=id=>{current=bookings.find(x=>x.id===id);if(!current)return;webPaymentId=null;modalPaymentDraft=null;renderModal();$('bookingModal').classList.add('open');const key=bookingAttentionKey(current);if(key)void markAttentionRead([key])};
 function renderModal(){
  const b=current;if(!b)return;
  const expired=isExpiredBooking(b);
@@ -835,7 +888,9 @@ async function loadGuestReviews(){
  const suggestions=await rest('guest_review_suggestions?select=review_id,suggestion');
  if(request!==attentionReviewRequest)return;
  const privateByReview=new Map(suggestions.map(s=>[s.review_id,s.suggestion]));
- const pending=rows.filter(r=>r.publication_consent===true&&!r.approved).length;
+ const pendingReviews=rows.filter(r=>r.publication_consent===true&&!r.approved);
+ const pending=pendingReviews.length;
+ attentionReviewKeys=pendingReviews.map(r=>'guest_reviews:'+r.id);
  attentionReviewCount=pending;renderAttentionBell();
  $('guestReviewNav').textContent='Reseñas'+(pending?' ('+pending+')':'');
  $('guestReviewStats').textContent=rows.length+' recibidas · '+rows.filter(r=>r.approved).length+' aprobadas · '+pending+' pendientes · '+rows.filter(r=>r.publication_consent!==true).length+' sin autorización';
@@ -850,11 +905,16 @@ async function loadGuestReviews(){
  const comment=document.createElement('p');comment.textContent=r.comment;comment.style.whiteSpace='pre-wrap';
  const status=document.createElement('div');status.textContent=r.approved?'Aprobada':r.publication_consent===true?'Pendiente de aprobación':'Sin autorización de publicación';
  card.append(title,date,comment,status);
+ if(r.publication_consent===true&&!r.approved&&attentionIsUnread('guest_reviews:'+r.id)){
+   const readBtn=document.createElement('button');readBtn.type='button';readBtn.className='btn ghost';readBtn.textContent='Marcar como leída';
+   readBtn.onclick=async()=>{readBtn.disabled=true;const ok=await markAttentionRead(['guest_reviews:'+r.id]);if(ok)readBtn.remove();else{readBtn.disabled=false;alert('No se pudo guardar la lectura. Volvé a intentarlo.')}};
+   card.append(readBtn);
+ }
  if(privateByReview.has(r.id)){const privateBox=document.createElement('div');privateBox.style.cssText='border-top:1px solid currentColor;margin-top:12px;padding-top:12px';const privateTitle=document.createElement('strong');privateTitle.textContent='🔒 Sugerencia privada · no se publica';const privateText=document.createElement('p');privateText.textContent=privateByReview.get(r.id);privateText.style.whiteSpace='pre-wrap';privateBox.append(privateTitle,privateText);card.append(privateBox);}
  if(r.publication_consent===true){const btn=document.createElement('button');btn.className='btn '+(r.approved?'secondary':'primary');btn.textContent=r.approved?'Retirar publicación':'Aprobar y publicar';btn.onclick=async()=>{btn.disabled=true;try{const changed=await rest('guest_reviews?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',body:JSON.stringify({approved:!r.approved})});if(!changed?.length)throw new Error('No se actualizó la reseña');await loadGuestReviews();}catch(e){alert(e.message);btn.disabled=false;}};card.append(btn);}
  list.append(card);
  }
- }catch(e){if(request!==attentionReviewRequest)return;attentionReviewCount=null;renderAttentionBell();list.textContent='No se pudieron cargar las reseñas: '+e.message;}
+ }catch(e){if(request!==attentionReviewRequest)return;attentionReviewCount=null;attentionReviewKeys=null;renderAttentionBell();list.textContent='No se pudieron cargar las reseñas: '+e.message;}
 }
 
 // Registro comercial v6.2 — acceso exclusivo de administradores.
@@ -879,7 +939,7 @@ function dispositionHint(value){return ({retained:'El importe neto efectivamente
 function renderCancellationFields(b){const already=b.status==='cancelled';if(!already&&!canCancelBooking(b))return '';const today=localDate(),date=cancellationDate(b)||today,conf=confirmationDate(b);return `<div id="cancelDetails" class="rate-period-form ${already?'':'hidden'}" style="margin-top:12px"><h4>${already?'Tratamiento de la cancelación':'Cancelar y liberar fechas'}</h4><p class="small">Los pagos y comprobantes registrados se conservan. La cancelación retira la reserva del calendario.</p><div class="grid2"><div class="field"><label for="cancelDate">Fecha real de cancelación</label><input id="cancelDate" type="date" value="${date}" max="${today}" ${conf?`min="${conf}"`:''}></div><div class="field"><label for="cancelDisposition">Tratamiento de la seña</label><select id="cancelDisposition">${optMarkup(DISPOSITIONS,b.deposit_disposition||'pending')}</select></div></div><div class="field" style="margin-top:10px"><label for="cancelReason">Motivo (opcional)</label><textarea id="cancelReason" maxlength="1000">${safeHtml(b.cancellation_reason||'')}</textarea></div><p class="small" id="cancelDispositionHint">${dispositionHint(b.deposit_disposition||'pending')}</p><button class="btn ${already?'secondary':'danger'}" type="button" id="saveCancellation">${already?'Guardar tratamiento':'Confirmar cancelación'}</button></div>`}
 function bindCancellationFields(b){if(!$('cancelDetails'))return;const already=b.status==='cancelled',button=$('saveCancellation');if($('cancelBtn'))$('cancelBtn').onclick=()=>{$('cancelDetails').classList.remove('hidden');$('cancelDetails').scrollIntoView({block:'nearest',behavior:'smooth'})};$('cancelDisposition').onchange=()=>{$('cancelDispositionHint').textContent=dispositionHint($('cancelDisposition').value)};button.onclick=async()=>{const date=$('cancelDate').value,disposition=$('cancelDisposition').value,reason=$('cancelReason').value.trim(),confirmed=confirmationDate(b);if(!date||date>localDate()||(confirmed&&date<confirmed)){alert('Revisá la fecha real de cancelación.');return}if(!Object.hasOwn(DISPOSITIONS,disposition)){alert('Indicá el tratamiento de la seña.');return}button.disabled=true;try{const fields={cancelled_on:date,deposit_disposition:disposition,cancellation_reason:reason||null};if(!already)fields.status='cancelled';await patchBooking(fields,already?'Tratamiento de cancelación actualizado':'Reserva cancelada',`Fecha: ${date} · Seña: ${DISPOSITIONS[disposition]}${reason?' · '+reason:''}`)}finally{button.disabled=false}}}
 function confirmationDate(b){if(b.confirmed_on)return b.confirmed_on;const dates=history.filter(h=>h.booking_id===b.id&&h.event==='Reserva confirmada').map(h=>h.created_at).sort();return dates.length?localDate(new Date(dates[0])):null}
-async function allAdminRows(path){const out=[];for(let offset=0;;offset+=500){const batch=await rest(`${path}&limit=500&offset=${offset}`);if(!Array.isArray(batch))throw Error('Respuesta inesperada del servidor');out.push(...batch);if(batch.length<500)return out}}
+async function allAdminRows(path,opts={}){const out=[];for(let offset=0;;offset+=500){const batch=await rest(`${path}&limit=500&offset=${offset}`,opts);if(!Array.isArray(batch))throw Error('Respuesta inesperada del servidor');out.push(...batch);if(batch.length<500)return out}}
 async function waitCommercialRefresh(){for(let i=0;i<50&&refreshInProgress;i++)await new Promise(r=>setTimeout(r,100));await loadAll()}
 function proofButton(path,label='Comprobante'){return path?`<button type="button" class="btn secondary" data-commercial-proof="${safeHtml(path)}">${safeHtml(label)}</button>`:''}
 async function uploadCommercialProof(id,file,draft){if(!file)return null;const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};const ext=types[file.type];if(!ext||file.size>10*1024*1024||file.size===0)throw Error('Usá un JPG, PNG, WebP o PDF de hasta 10 MB.');const fileKey=`${file.name}:${file.size}:${file.lastModified}`;if(draft.path&&draft.fileKey===fileKey)return draft.path;const path=`${id}/payments/${crypto.randomUUID()}.${ext}`;const response=await fetch(`${SUPABASE_URL}/storage/v1/object/booking-proofs/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!response.ok){let msg='No se pudo subir el comprobante';try{const j=await response.json();msg=j.message||j.error||msg}catch(_){}if(response.status===401||isExpiredAuthMessage(msg))handleExpiredAdminSession();throw Error(msg)}draft.path=path;draft.fileKey=fileKey;return path}

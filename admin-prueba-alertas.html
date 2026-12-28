@@ -1,15 +1,15 @@
-<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#263a2a"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Om Shanti · Prueba de alertas</title><link rel="stylesheet" href="/admin.css?v=20261128-tarifas1"><link rel="stylesheet" href="/admin-attention.css?v=6.5.1"><style>body{margin:0;background:#f3f0e5;color:#20251c;min-height:100vh;font-family:Inter,system-ui,sans-serif}.topbar{height:auto!important;min-height:76px;position:relative!important;padding:14px 16px!important;display:flex;justify-content:space-between;align-items:center;gap:12px}.demo{max-width:520px;margin:22px auto;padding:0 16px}.demo-box{padding:22px;border:1px solid #ded7c6;border-radius:20px;background:#fffdf8;margin:16px 0}.demo h1{font-size:32px;margin:8px 0 12px}.demo h2{font-size:25px;margin:0 0 12px}.demo p{line-height:1.5}.demo .btn{display:inline-block;padding:12px 16px}.demo-note{color:#875d12;font-weight:700;font-size:14px}.hidden{display:none!important}</style></head><body><header class="topbar"><div class="brand">OM SHANTI<small>PRUEBA · V6.5.1</small></div><div class="admin-header-buttons"><button type="button" id="attentionBtn" aria-label="Pendientes de atención: verificando" aria-haspopup="dialog" aria-controls="attentionDialog"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="attentionBadge" class="attention-badge unknown" aria-hidden="true">?</span></button></div></header><main class="demo"><p class="demo-note">SIMULACIÓN · SIN DATOS REALES</p><h1>Prueba de la campanita</h1><p>Usá «Siguiente paso» y tocá la campanita para comprobar su contador. Cada paso simula una situación, sin reservas, cobros ni conexiones a Supabase o Meta.</p><div class="demo-box"><h2 id="demoTitle"></h2><p id="demoDescription"></p><button class="btn primary" type="button" id="demoNext">Siguiente paso</button><p id="demoFeedback" role="status"></p></div><a href="/admin.html">Volver al panel real</a></main><dialog id="attentionDialog" aria-labelledby="attentionTitle">
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#263a2a"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Om Shanti · Prueba de alertas</title><link rel="stylesheet" href="/admin.css?v=20261128-tarifas1"><link rel="stylesheet" href="/admin-attention.css?v=6.5.5"><style>body{margin:0;background:#f3f0e5;color:#20251c;min-height:100vh;font-family:Inter,system-ui,sans-serif}.topbar{height:auto!important;min-height:76px;position:relative!important;padding:14px 16px!important;display:flex;justify-content:space-between;align-items:center;gap:12px}.demo{max-width:520px;margin:22px auto;padding:0 16px}.demo-box{padding:22px;border:1px solid #ded7c6;border-radius:20px;background:#fffdf8;margin:16px 0}.demo h1{font-size:32px;margin:8px 0 12px}.demo h2{font-size:25px;margin:0 0 12px}.demo p{line-height:1.5}.demo .btn{display:inline-block;padding:12px 16px}.demo-note{color:#875d12;font-weight:700;font-size:14px}.hidden{display:none!important}</style></head><body><header class="topbar"><div class="brand">OM SHANTI<small>PRUEBA · V6.5.5</small></div><div class="admin-header-buttons"><button type="button" id="attentionBtn" aria-label="Pendientes de atención: verificando" aria-haspopup="dialog" aria-controls="attentionDialog"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="attentionBadge" class="attention-badge unknown" aria-hidden="true">?</span></button></div></header><main class="demo"><p class="demo-note">SIMULACIÓN · SIN DATOS REALES</p><h1>Prueba de la campanita</h1><p>Usá «Siguiente paso» y tocá la campanita: el globo indica novedades sin leer y los números del diálogo indican tareas pendientes. Esta prueba no modifica reservas ni se conecta a Supabase o Meta.</p><div class="demo-box"><h2 id="demoTitle"></h2><p id="demoDescription"></p><button class="btn primary" type="button" id="demoNext">Siguiente paso</button><p id="demoFeedback" role="status"></p></div><a href="/admin.html">Volver al panel real</a></main><dialog id="attentionDialog" aria-labelledby="attentionTitle">
   <div class="attention-heading"><h2 id="attentionTitle">Pendientes de atención</h2><button type="button" id="attentionClose" class="btn ghost" aria-label="Cerrar pendientes">×</button></div>
   <p id="attentionStatus" class="small" role="status" aria-live="polite">Verificando pendientes…</p>
   <div class="attention-list">
-    <button type="button" data-attention="payment_waiting"><span>Reservas pendientes de pago</span><strong id="attentionWaiting">—</strong></button>
-    <button type="button" data-attention="payment_review"><span>Reservas a confirmar</span><strong id="attentionReview">—</strong></button>
-    <button type="button" data-attention="closing_due"><span>Saldos pendientes de registro</span><strong id="attentionClosing">—</strong></button>
-    <button type="button" data-attention="guest_reviews"><span>Reseñas por aprobar</span><strong id="attentionReviews">—</strong></button>
+    <button type="button" data-attention="payment_waiting"><span>Reservas pendientes de pago<small class="attention-category-unread" id="attentionWaitingUnread" hidden></small></span><strong id="attentionWaiting">—</strong></button>
+    <button type="button" data-attention="payment_review"><span>Reservas a confirmar<small class="attention-category-unread" id="attentionReviewUnread" hidden></small></span><strong id="attentionReview">—</strong></button>
+    <button type="button" data-attention="closing_due"><span>Saldos pendientes de registro<small class="attention-category-unread" id="attentionClosingUnread" hidden></small></span><strong id="attentionClosing">—</strong></button>
+    <button type="button" data-attention="guest_reviews"><span>Reseñas por aprobar<small class="attention-category-unread" id="attentionReviewsUnread" hidden></small></span><strong id="attentionReviews">—</strong></button>
   </div>
 </dialog><script>"use strict";
 const $=id=>document.getElementById(id);
-let bookings=[],payments=[],paymentsError='',attentionBookingReady=true,attentionReviewCount=0;
+let bookings=[],payments=[],paymentsError='',attentionBookingReady=true,attentionReviewKeys=[],attentionReadKeys=new Set(),attentionReadsReady=true;
 function localDate(value=new Date()){const a=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);const p=Object.fromEntries(a.map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`}
 function isoAddDays(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 function paymentNet(rows){return rows.reduce((n,p)=>n+(p.kind==='refund'?-1:1)*Number(p.amount),0)}
@@ -20,54 +20,76 @@ function attentionBookingCategory(b,now=Date.now()){
   if(!b||b.is_internal_test)return null;
   if(b.status==='pending'){
     if(b.proof_path)return 'payment_review';
-    if(!b.expires_at||new Date(b.expires_at).getTime()>now)return 'payment_waiting';
+    const expires=b.expires_at?Date.parse(b.expires_at):Date.parse(b.created_at)+7200000;
+    if(b.expires_at==='infinity'||expires>now)return 'payment_waiting';
     return null;
   }
   if(commercialClosingKind(b)==='closing_due')return 'closing_due';
   return null;
 }
-function attentionCounts(rows,bookingReady,closingAvailable,reviewCount,now=Date.now()){
-  const counts={payment_waiting:bookingReady?0:null,payment_review:bookingReady?0:null,closing_due:bookingReady&&closingAvailable?0:null,guest_reviews:reviewCount};
+function bookingAttentionKey(b,now=Date.now()){
+  const category=attentionBookingCategory(b,now);
+  return category&&b?.id?category+':'+b.id:null;
+}
+function attentionIsUnread(key){return !!key&&attentionReadsReady&&!attentionReadKeys.has(key)}
+function attentionCounts(rows,bookingReady,closingAvailable,reviewKeys,readKeys,readsReady,now=Date.now()){
+  const counts={payment_waiting:bookingReady?0:null,payment_review:bookingReady?0:null,closing_due:bookingReady&&closingAvailable?0:null,guest_reviews:reviewKeys===null?null:reviewKeys.length};
+  const unread={};
+  for(const [category,count] of Object.entries(counts))unread[category]=count===null||!readsReady?null:0;
   const seen=new Set();
   if(bookingReady)for(const b of rows){
     if(!b?.id||seen.has(b.id))continue;
     seen.add(b.id);
     const category=attentionBookingCategory(b,now);
-    if(category&&counts[category]!==null)counts[category]++;
+    if(category&&counts[category]!==null){
+      counts[category]++;
+      if(unread[category]!==null&&!readKeys.has(category+':'+b.id))unread[category]++;
+    }
   }
-  const known=Object.values(counts).filter(v=>v!==null);
-  return {counts,total:known.reduce((n,v)=>n+v,0),complete:known.length===4};
+  if(unread.guest_reviews!==null)unread.guest_reviews=reviewKeys.filter(key=>!readKeys.has(key)).length;
+  const known=Object.values(counts).filter(v=>v!==null), knownUnread=Object.values(unread).filter(v=>v!==null);
+  return {counts,unread,total:known.reduce((n,v)=>n+v,0),complete:known.length===4,unreadTotal:knownUnread.reduce((n,v)=>n+v,0),unreadComplete:knownUnread.length===4};
 }
 function renderAttentionBell(){
   const btn=$('attentionBtn'),badge=$('attentionBadge');
   if(!btn||!badge)return;
-  const result=attentionCounts(bookings,attentionBookingReady,!paymentsError,attentionReviewCount);
+  const result=attentionCounts(bookings,attentionBookingReady,!paymentsError,attentionReviewKeys,attentionReadKeys,attentionReadsReady);
   const ids={payment_waiting:'attentionWaiting',payment_review:'attentionReview',closing_due:'attentionClosing',guest_reviews:'attentionReviews'};
   for(const [key,id] of Object.entries(ids)){
     const el=$(id);if(el)el.textContent=result.counts[key]===null?'—':String(result.counts[key]);
     const link=document.querySelector('[data-attention="'+key+'"]');
     if(link)link.disabled=result.counts[key]===null||result.counts[key]===0;
+    const indicator=$(id+'Unread');
+    if(indicator){const n=result.unread[key];indicator.hidden=n===null||n===0;indicator.textContent=n>0?n+' sin leer':'';}
   }
-  badge.classList.toggle('hidden',result.complete&&result.total===0);
-  badge.classList.toggle('unknown',!result.complete);
-  badge.textContent=result.complete?(result.total>99?'99+':String(result.total)):'?';
-  const label=result.complete?result.total+' pendientes de atención':'Pendientes sin verificar completamente';
-  btn.setAttribute('aria-label',label);
+  badge.classList.toggle('hidden',result.unreadComplete&&result.unreadTotal===0);
+  badge.classList.toggle('unknown',!result.unreadComplete);
+  badge.textContent=result.unreadComplete?(result.unreadTotal>99?'99+':String(result.unreadTotal)):'?';
+  const label=result.unreadComplete?result.unreadTotal+' novedades sin leer · '+result.total+' pendientes de atención':'Novedades sin verificar completamente';
+  btn.setAttribute('aria-label',label);btn.title=label;
   const status=$('attentionStatus');
-  if(status){const msg=result.complete?(result.total?'Total: '+result.total+(result.total===1?' pendiente.':' pendientes.'):'Estás al día. No hay pendientes de atención.'):'Verificación incompleta. '+(result.total?'Hay al menos '+result.total+' pendientes. ':'')+'Actualizá el panel si persiste.';if(status.textContent!==msg)status.textContent=msg;}
+  if(status){
+    const totalText=result.complete?(result.total===0?'Sin pendientes de atención.':result.total+(result.total===1?' pendiente de atención.':' pendientes de atención.')):'Pendientes sin verificar completamente.';
+    const unreadText=result.unreadComplete?(result.unreadTotal===0?'Sin novedades sin leer.':result.unreadTotal+(result.unreadTotal===1?' novedad sin leer.':' novedades sin leer.')):'Lecturas por verificar.';
+    const msg=totalText+' '+unreadText;
+    if(status.textContent!==msg)status.textContent=msg;
+  }
 }
-
+const waiting={id:"demo",status:"pending",expires_at:"2099-01-01T00:00:00Z"};
+const proof={...waiting,proof_path:"demo"};
 const steps=[
- {title:"Sin pendientes",desc:"La campanita no tiene número.",rows:[]},
- {title:"Nueva reserva",desc:"Debe mostrar 1 en pendientes de pago.",rows:[{id:"demo",status:"pending"}]},
- {title:"Comprobante recibido",desc:"Debe mantener 1, ahora en reservas a confirmar.",rows:[{id:"demo",status:"pending",proof_path:"demo"}]},
- {title:"Reserva confirmada",desc:"El número debe desaparecer.",rows:[{id:"demo",status:"confirmed",total_amount:100,checkin:"2099-01-01"}]},
- {title:"Duplicado simulado",desc:"Dos registros de la misma reserva deben contar una sola vez.",rows:[{id:"demo",status:"pending"},{id:"demo",status:"pending"}]},
- {title:"Reserva vencida",desc:"El aviso debe desaparecer si no hay comprobante.",rows:[{id:"demo",status:"pending",expires_at:"2000-01-01T00:00:00Z"}]}
+ {title:"Sin pendientes",desc:"La campanita no tiene número.",rows:[],read:[]},
+ {title:"Nueva solicitud",desc:"El globo muestra 1. Dentro de la campanita hay una solicitud pendiente y sin leer.",rows:[waiting],read:[]},
+ {title:"Solicitud leída",desc:"El globo desaparece. La solicitud sigue disponible dentro de la campanita porque todavía espera pago.",rows:[waiting],read:["payment_waiting:demo"]},
+ {title:"Comprobante recibido",desc:"El globo vuelve a mostrar 1. Es una novedad distinta, ahora en reservas a confirmar.",rows:[proof],read:["payment_waiting:demo"]},
+ {title:"Comprobante leído",desc:"El globo desaparece. La reserva sigue en la categoría a confirmar hasta que se valide.",rows:[proof],read:["payment_waiting:demo","payment_review:demo"]},
+ {title:"Reserva confirmada",desc:"No queda ningún pendiente operativo y el globo permanece oculto.",rows:[{...waiting,status:"confirmed",total_amount:100,checkin:"2099-01-01"}],read:["payment_waiting:demo","payment_review:demo"]},
+ {title:"Duplicado simulado",desc:"Dos filas de la misma solicitud cuentan como una sola novedad.",rows:[waiting,waiting],read:[]},
+ {title:"Reserva vencida",desc:"Una solicitud vencida ya no cuenta como pendiente ni como novedad.",rows:[{...waiting,expires_at:"2000-01-01T00:00:00Z"}],read:[]}
 ];
 let step=0;
 function setStep(n){
- step=n;const st=steps[n];bookings=st.rows;renderAttentionBell();
+ step=n;const st=steps[n];bookings=st.rows;attentionReadKeys=new Set(st.read);renderAttentionBell();
  $("demoTitle").textContent=st.title;$("demoDescription").textContent=st.desc;
  $("demoNext").textContent=n===steps.length-1?"Reiniciar prueba":"Siguiente paso";
 }
