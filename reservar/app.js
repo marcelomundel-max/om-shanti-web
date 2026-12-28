@@ -340,8 +340,9 @@ async function restorePendingBookingFromUrl() {
   $('paymentStage').classList.remove('hidden');
   $('successStage').classList.add('hidden');
   $('step3').classList.add('active');
-  $('searchMessage').innerHTML = '<div class="notice"><strong>Recuperamos tu reserva pendiente.</strong> Podés continuar con el pago y cargar el comprobante.</div>';
-  openPaymentGuide();
+  $('searchMessage').innerHTML = '<div class="notice"><strong>Recuperamos tu reserva pendiente.</strong></div>';
+  if(recovered.proof_path){hidePaymentInstructions('Ya recibimos un comprobante para esta solicitud. Está pendiente de verificación.',true)}
+  else {openPaymentGuide();startPaymentWatch()}
   return true;
 }
 
@@ -375,6 +376,73 @@ $('paymentGuide').addEventListener('keydown', (event) => {
 // Interfaz de pago: el vencimiento real siempre proviene de Supabase.
 let paymentCountdownInterval = null;
 let paymentExpiry = null;
+
+let paymentWatchTimer=null,paymentCheckPromise=null,paymentWatchGeneration=0,paymentWatchActive=false,paymentPermanentlyStopped=false,checkingPaymentHidden=false;
+function stopPaymentWatch(){
+  if(paymentWatchTimer!==null)clearInterval(paymentWatchTimer);
+  paymentWatchTimer=null;paymentWatchGeneration++;paymentCheckPromise=null;paymentWatchActive=false;
+  if(paymentCountdownInterval)clearInterval(paymentCountdownInterval);
+}
+function paymentStatusNotice(){
+  let el=$('paymentStatusNotice');
+  if(!el){
+    el=document.createElement('div');el.id='paymentStatusNotice';el.className='notice hidden';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+    el.innerHTML='<strong data-payment-status></strong><p class="small">Si ya realizaste una transferencia o necesitás ayuda, comunicate con nosotros antes de realizar otro pago.</p><p><a href="/mensajeriawhatsapp/" target="_blank" rel="noopener noreferrer">Contactanos por WhatsApp</a> · <a href="/reservar/">Consultar disponibilidad</a></p>';
+    $('paymentStage').after(el);
+  }
+  return el;
+}
+function closeGuideForPaymentStatus(){
+  $('paymentGuide').classList.add('hidden');$('paymentGuide').setAttribute('aria-hidden','true');document.body.classList.remove('guide-open');
+}
+function hidePaymentInstructions(message,permanent){
+  closeGuideForPaymentStatus();
+  $('paymentStage').classList.add('hidden');
+  const notice=paymentStatusNotice();notice.classList.remove('hidden');notice.querySelector('[data-payment-status]').textContent=message;
+  checkingPaymentHidden=true;
+  if(permanent){paymentPermanentlyStopped=true;stopPaymentWatch();}
+}
+function showPaymentInstructions(){
+  if(paymentPermanentlyStopped||!checkingPaymentHidden)return;
+  checkingPaymentHidden=false;paymentStatusNotice().classList.add('hidden');$('paymentStage').classList.remove('hidden');
+}
+async function verifyPaymentStillAllowed(){
+  if(!paymentWatchActive||paymentPermanentlyStopped||!currentPreBooking?.payment_recovery_token)return false;
+  if(paymentCheckPromise)return paymentCheckPromise;
+  const generation=paymentWatchGeneration;
+  const token=currentPreBooking.payment_recovery_token;
+  const task=Promise.resolve().then(async()=>{
+    try{
+      let request=db.rpc('get_pending_booking_by_token',{p_token:token});
+      if(typeof request.abortSignal==='function'&&typeof AbortSignal.timeout==='function')request=request.abortSignal(AbortSignal.timeout(7000));
+      const {data,error}=await request;
+      if(generation!==paymentWatchGeneration)return false;
+      if(error)throw error;
+      if(!data?.ok||data.proof_path){
+        hidePaymentInstructions(data?.proof_path?'Ya recibimos un comprobante para esta solicitud. Está pendiente de verificación.':data?.status==='confirmed'?'Tu reserva ya está confirmada.':'Esta solicitud ya no está vigente. No realices la transferencia.',true);
+        return false;
+      }
+      showPaymentInstructions();return true;
+    }catch(_){
+      if(generation===paymentWatchGeneration)hidePaymentInstructions('No pudimos verificar si tu solicitud sigue vigente. Estamos reintentando; aguardá antes de transferir.',false);
+      return false;
+    }finally{
+      if(generation===paymentWatchGeneration)paymentCheckPromise=null;
+    }
+  });
+  paymentCheckPromise=task;return task;
+}
+function startPaymentWatch(){
+  // Stop any previous watcher, but keep the countdown just initialized by showPaymentStage.
+  if(paymentWatchTimer!==null)clearInterval(paymentWatchTimer);
+  paymentWatchGeneration++;paymentCheckPromise=null;paymentWatchActive=true;paymentPermanentlyStopped=false;checkingPaymentHidden=false;
+  paymentStatusNotice().classList.add('hidden');
+  paymentWatchTimer=setInterval(()=>{void verifyPaymentStillAllowed()},10000);
+  void verifyPaymentStillAllowed();
+}
+window.addEventListener('focus',()=>{if(paymentWatchActive)void verifyPaymentStillAllowed()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&paymentWatchActive)void verifyPaymentStillAllowed()});
+
 function setPaymentDeadline(expiresAt) {
   paymentExpiry = Date.parse(expiresAt);
   if (paymentCountdownInterval) clearInterval(paymentCountdownInterval);
@@ -392,6 +460,7 @@ function setPaymentDeadline(expiresAt) {
       $('deadlineText').textContent='El plazo venció. Consultá nuevamente la disponibilidad.';
       $('submitBtn').disabled=true;
       clearInterval(paymentCountdownInterval);
+      if(paymentWatchActive)hidePaymentInstructions('El plazo de pago venció. Consultá nuevamente la disponibilidad antes de transferir.',true);
     }
   };
   update();
@@ -408,6 +477,7 @@ $('summaryToggle').addEventListener('click', () => {
   $('summaryToggle').textContent = expanded ? 'Ocultar detalle' : 'Ver detalle del precio';
 });
 $('copyAlias').addEventListener('click', async () => {
+  if(!await verifyPaymentStillAllowed())return;
   try {
     await navigator.clipboard.writeText('YESO.NIDO.VIENTO');
     $('copyAlias').textContent='¡Copiado!';
@@ -441,6 +511,7 @@ function showPaymentStage(expiresAt){
   $('summaryToggle').setAttribute('aria-expanded','false');
   $('summaryToggle').textContent='Ver detalle del precio';
   $('bookingFlow').classList.remove('summary-expanded');
+  $('submitBtn').disabled=false;
   setPaymentDeadline(expiresAt);
   $('paymentFeedback').classList.add('hidden');
 }
@@ -567,6 +638,7 @@ $('searchBtn').onclick = async () => {
       return `<article class="card unit"><button type="button" class="unit-photo-button" data-gallery="${u.id}" aria-label="Ver fotos de ${u.name}"><img src="${imageMap[u.id]||'assets/exterior.jpg'}" alt="Foto real de ${u.name}"><span class="photo-hint">Ver fotos de la cabaña ↗</span></button><div class="unit-body"><h3>${u.name}</h3><p class="meta">Hasta ${u.capacity} huéspedes · Om Shanti Tigre</p><div class="price">${est.discountAmount>0?`<div class="small" style="color:#777;font-weight:400;margin-bottom:3px">Precio original: <s>${ARS(est.originalAmount)}</s></div>`:""}${ARS(est.total)} <span class="small">Total de la estadía</span>${est.discountAmount>0?`<div class="small" style="color:#287a50">${est.discountPercent}% de descuento por estadía incluido · Ahorrás ${ARS(est.discountAmount)}</div>`:""}</div>${ok?`<button class="btn primary selectUnit" data-unit="${u.id}">Elegir ${u.name.replace('Cabaña ','')}</button>`:'<div class="notice error">No disponible para estas fechas.</div>'}${lateOption}</div></article>`;
     }).join('');
 
+    stopPaymentWatch();paymentStatusNotice().classList.add('hidden');
     $('availability').classList.remove('hidden');
     $('bookingFlow').classList.add('hidden');
     document.querySelectorAll('.selectUnit').forEach(btn=>btn.onclick=()=>selectUnit(btn.dataset.unit,baseQuote));
@@ -582,6 +654,8 @@ $('searchBtn').onclick = async () => {
 };
 
 function selectUnit(id,quote=selectedQuote) {
+  stopPaymentWatch();currentPreBooking=null;paymentStatusNotice().classList.add('hidden');
+  $('bookingFlow').classList.remove('payment-active','summary-expanded');$('summaryToggle').classList.add('hidden');
   selectedQuote={...quote};
   selectedUnit=config.units.find(u=>u.id===id);
   if(typeof window.fbq === 'function') window.fbq('track', 'InitiateCheckout', {content_category:'alojamiento',currency:'ARS'});
@@ -630,6 +704,38 @@ $('phoneCountry').addEventListener('change',()=>{
 
 $('acceptTerms').addEventListener('change',()=>{ if($('acceptTerms').checked) $('termsError').style.display='none'; });
 
+
+function confirmAdditionalBooking(args){
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.style.cssText='width:min(92vw,440px);max-height:85vh;overflow:auto;border:1px solid #dedfd4;border-radius:18px;padding:24px;background:#fffdf8;color:#263529;box-shadow:0 12px 45px #0003';
+    dialog.setAttribute('aria-labelledby','duplicateTitle');
+    dialog.innerHTML='<h2 id="duplicateTitle" style="margin-top:0">Ya tenés una solicitud vigente</h2><p>Encontramos una solicitud pendiente para fechas que coinciden con las que elegiste.</p><p>Si querés retomar la anterior, podés usar el enlace que te enviamos por correo. Si querés reservar ambas cabañas, podés seguir con esta nueva solicitud.</p><div style="display:grid;gap:10px;margin-top:18px"><button type="button" class="btn secondary" data-action="recover">Recuperar mi solicitud anterior</button><button type="button" class="btn primary" data-action="continue">Continuar con la nueva reserva</button><button type="button" class="btn ghost" data-action="close">Volver</button></div><div data-help hidden style="margin-top:16px;padding:14px;background:#f3f1e9;border-radius:12px"><strong>Buscá el correo de Om Shanti</strong><p class="small">Usá el botón «Continuar mi reserva» del email de pago pendiente. Revisá también correo no deseado. Si necesitás que te reenviemos el enlace, escribinos por WhatsApp.</p><a class="btn secondary" style="display:inline-block;margin-top:8px" href="https://cabanasomshanti.com/mensajeriawhatsapp/" target="_blank" rel="noopener noreferrer">Pedir ayuda por WhatsApp</a><div data-saved></div></div>';
+    document.body.appendChild(dialog);
+    let finished=false;
+    const finish=value=>{if(finished)return;finished=true;dialog.close();dialog.remove();resolve(value)};
+    dialog.querySelector('[data-action=continue]').onclick=()=>finish(true);
+    dialog.querySelector('[data-action=close]').onclick=()=>finish(false);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false)});
+    dialog.querySelector('[data-action=recover]').onclick=async()=>{
+      const help=dialog.querySelector('[data-help]');help.hidden=false;
+      const saved=dialog.querySelector('[data-saved]');
+      const token=typeof window.omBookingRecoveryToken==='function'?window.omBookingRecoveryToken():null;
+      if(!token||!saved)return;
+      try{
+        const {data,error}=await db.rpc('get_pending_booking_by_token',{p_token:token});
+        if(!error&&data?.ok&&!data.proof_path&&data.checkin<args.p_checkout&&data.checkout>args.p_checkin&&
+          (String(data.guest_email).toLowerCase()===args.p_guest_email.toLowerCase()||data.guest_phone===args.p_guest_phone)){
+          const link=document.createElement('a');link.className='btn primary';link.style.cssText='display:block;margin-top:12px';
+          link.textContent='Abrir enlace guardado en este navegador';link.href='/reservar/?token='+encodeURIComponent(token);
+          saved.replaceChildren(link);
+        }
+      }catch(_){}
+    };
+    dialog.showModal();
+  });
+}
+
 $('continueBtn').onclick=async()=>{
   if(!$('acceptTerms').checked){
     $('termsError').style.display='block';
@@ -660,7 +766,7 @@ $('continueBtn').onclick=async()=>{
   $('continueBtn').disabled=true;
   $('continueBtn').textContent='Reservando las fechas…';
   try {
-    const { data: result, error: createError } = await db.rpc('create_booking_request_with_late_checkout', {
+    const requestArgs = {
       p_unit_id: selectedUnit.id,
       p_guest_name: $('name').value.trim(),
       p_guest_email: $('email').value.trim(),
@@ -670,9 +776,17 @@ $('continueBtn').onclick=async()=>{
       p_guests: selectedQuote.guests,
       p_late_checkout: selectedQuote.lateCheckout,
       p_pet: $('pet').value === 'true',
-      p_notes: $('notes').value.trim() || null
-    });
+      p_notes: $('notes').value.trim() || null,
+      p_duplicate_acknowledged:false
+    };
+    let {data:result,error:createError}=await db.rpc('om_create_booking_request_checked',requestArgs);
     if(createError) throw new Error(createError.message);
+    if(result?.duplicate_pending){
+      if(!await confirmAdditionalBooking(requestArgs))return;
+      ({data:result,error:createError}=await db.rpc('om_create_booking_request_checked',{...requestArgs,p_duplicate_acknowledged:true}));
+      if(createError)throw new Error(createError.message);
+    }
+    if(!result?.booking_id||!result.payment_recovery_token)throw new Error('No se pudo obtener la solicitud.');
 
     currentPreBooking = result;
         // Meta CAPI - captura de atribucion; respeta la preferencia global de privacidad del navegador.
@@ -779,6 +893,7 @@ $('continueBtn').onclick=async()=>{
       alert(`La tarifa se actualizó mientras realizabas la consulta. Total anterior: ${ARS(previousTotal)}. Nuevo total: ${ARS(selectedQuote.total)}. Nueva seña: ${ARS(selectedQuote.deposit)}. Revisá los importes antes de realizar la transferencia. Si preferís no continuar, podés dejar vencer la solicitud sin pagar.`);
     }
     openPaymentGuide();
+    startPaymentWatch();
   } catch(err) {
     alert('No pudimos reservar temporalmente las fechas: ' + err.message);
   } finally {
@@ -803,8 +918,10 @@ $('submitBtn').onclick = async () => {
   $('submitBtn').textContent='Subiendo comprobante…';
 
   try {
+    if(!await verifyPaymentStillAllowed())return;
     const emailToken = crypto.randomUUID();
     await uploadProof(currentPreBooking.booking_id, proof, emailToken);
+    stopPaymentWatch();paymentStatusNotice().classList.add('hidden');
     window.omBookingAnalytics?.('payment_receipt_submitted',{booking_status:'pending_verification'});
 
     // El email se dispara recién cuando ya recibimos el comprobante.
@@ -833,6 +950,7 @@ $('submitBtn').onclick = async () => {
     if(typeof window.fbq === 'function') window.fbq('trackCustom', 'BookingProofSubmitted', {booking_status:'pending_verification'});
   } catch(err) {
     showPaymentFeedback('No pudimos completar la solicitud: ' + err.message);
+    if(paymentWatchActive)void verifyPaymentStillAllowed();
   } finally {
     $('submitBtn').disabled=false;
     $('submitBtn').textContent='Enviar comprobante';
