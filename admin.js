@@ -16,6 +16,7 @@ let refreshTimer=null, refreshInProgress=false, lastRefreshAt=null;
 let sessionExpiryHandled=false;
 let attentionBookingReady=false, attentionReviewCount=null, attentionReviewRequest=0;
 let attentionReviewKeys=null, attentionReadKeys=new Set(), attentionReadsReady=false, attentionWriting=new Set();
+let attentionBookingCheckedAt=0, attentionReviewCheckedAt=0, attentionNotificationSyncRunning=false;
 
 // Navegación Atrás del dispositivo. Una sola entrada de historial, sin datos de huéspedes.
 function createAdminBackNavigation({browser,enabled,getSection,goSection,getOverlay,closeOverlay}){
@@ -115,7 +116,7 @@ async function rest(path,opts={}){
   return text?JSON.parse(text):null;
 }
 function saveSession(data){localStorage.setItem('omAdminSession',JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+data.expires_in*1000}))}
-function clearSession(){adminBack.reset();localStorage.removeItem('omAdminSession');token=null;user=null;attentionReadKeys.clear();attentionWriting.clear();attentionReadsReady=false;attentionReviewKeys=null;attentionReviewCount=null}
+function clearSession(){adminBack.reset();localStorage.removeItem('omAdminSession');token=null;user=null;attentionReadKeys.clear();attentionWriting.clear();attentionReadsReady=false;attentionReviewKeys=null;attentionReviewCount=null;attentionBookingCheckedAt=0;attentionReviewCheckedAt=0}
 async function tryRestore(){
   const s=JSON.parse(localStorage.getItem('omAdminSession')||'null'); if(!s||!s.access_token)return false;if(s.expires_at<Date.now()){clearSession();return false;}
   token=s.access_token; try{user=await authUser(token); if(!(await isCurrentAdmin(token))) throw new Error('Usuario no autorizado'); return true}catch(e){clearSession();return false}
@@ -202,6 +203,8 @@ async function rejectWaitingBooking(b){
 async function loadAll(options={}){
   if(!token || refreshInProgress) return;
   refreshInProgress=true;
+  const attentionSnapshotStarted=Date.now();
+  attentionBookingCheckedAt=0;
   const currentId=current?.id||null;
   const modalWasOpen=$('bookingModal')?.classList.contains('open');
   try{
@@ -220,6 +223,7 @@ async function loadAll(options={}){
     try{[airbnbSummaries,payoneerConversions]=await Promise.all([allAdminRows('airbnb_monthly_summary?select=*&order=month.desc'),allAdminRows('payoneer_conversions?select=*&order=converted_on.desc,id.desc')]);airbnbDataError='';}catch(e){airbnbSummaries=[];payoneerConversions=[];airbnbDataError='No se pudieron consultar Airbnb y Payoneer: '+e.message;}
     await loadAttentionReads();
     attentionBookingReady=true;
+    attentionBookingCheckedAt=attentionSnapshotStarted;
     renderAll();
     if(currentId){
       current=bookings.find(x=>x.id===currentId)||null;
@@ -232,7 +236,7 @@ async function loadAll(options={}){
     lastRefreshAt=new Date();
     updateRefreshStatus();
   }catch(e){
-    attentionBookingReady=false;
+    attentionBookingReady=false;attentionBookingCheckedAt=0;
     renderAttentionBell();
     console.error('Error al actualizar panel:',e);
     updateRefreshStatus(true);
@@ -345,6 +349,33 @@ async function markAttentionRead(keys){
     return false;
   }finally{pending.forEach(k=>attentionWriting.delete(k))}
 }
+// El icono del launcher depende de las notificaciones activas de Android.
+// Descartar solo los avisos de este panel, cuando todas las novedades estén
+// verificadas y leídas por el usuario conectado. Nunca descartar un push nuevo
+// recibido después del inicio de la consulta de reservas/reseñas.
+function attentionNotificationCutoff(){
+  if(!token||!user?.id||document.visibilityState!=='visible'||!attentionBookingCheckedAt||!attentionReviewCheckedAt)return 0;
+  const state=attentionCounts(bookings,attentionBookingReady,!paymentsError,attentionReviewKeys,attentionReadKeys,attentionReadsReady);
+  return state.unreadComplete&&state.unreadTotal===0?Math.min(attentionBookingCheckedAt,attentionReviewCheckedAt):0;
+}
+async function syncAttentionSystemNotification(){
+  if(attentionNotificationSyncRunning||!('serviceWorker' in navigator))return;
+  const cutoff=attentionNotificationCutoff(),owner=user?.id;
+  if(!cutoff)return;
+  attentionNotificationSyncRunning=true;
+  try{
+    const registration=await navigator.serviceWorker.getRegistration('/admin.html');
+    if(!registration||new URL(registration.scope).pathname!=='/admin'||typeof registration.getNotifications!=='function')return;
+    const notifications=await registration.getNotifications({tag:'om-shanti-attention'});
+    if(user?.id!==owner)return;
+    const verifiedCutoff=Math.min(cutoff,attentionNotificationCutoff());
+    if(!verifiedCutoff)return;
+    for(const notification of notifications){
+      if(notification.tag==='om-shanti-attention'&&Number.isFinite(notification.timestamp)&&notification.timestamp>0&&notification.timestamp<=verifiedCutoff)notification.close();
+    }
+  }catch(e){console.warn('No se pudo sincronizar el aviso de Android.');}
+  finally{attentionNotificationSyncRunning=false;}
+}
 function renderAttentionBell(){
   const btn=$('attentionBtn'),badge=$('attentionBadge');
   if(!btn||!badge)return;
@@ -369,6 +400,7 @@ function renderAttentionBell(){
     const msg=totalText+' '+unreadText;
     if(status.textContent!==msg)status.textContent=msg;
   }
+  if(result.unreadComplete&&result.unreadTotal===0)void syncAttentionSystemNotification();
 }
 function openAttentionCategory(category){
   $('attentionDialog').close();
@@ -927,7 +959,8 @@ $('sdSave').onclick=async()=>{const d={label:$('sdLabel').value.trim(),minimum_n
 
 async function loadGuestReviews(){
  const list=$('guestReviewList');if(!list||!token)return;
- const request=++attentionReviewRequest;
+ const request=++attentionReviewRequest, reviewSnapshotStarted=Date.now();
+ attentionReviewCheckedAt=0;
  try{
  const rows=await rest('guest_reviews?select=*&order=received_at.desc');
  const suggestions=await rest('guest_review_suggestions?select=review_id,suggestion');
@@ -936,7 +969,7 @@ async function loadGuestReviews(){
  const pendingReviews=rows.filter(r=>r.publication_consent===true&&!r.approved);
  const pending=pendingReviews.length;
  attentionReviewKeys=pendingReviews.map(r=>'guest_reviews:'+r.id);
- attentionReviewCount=pending;renderAttentionBell();
+ attentionReviewCount=pending;attentionReviewCheckedAt=reviewSnapshotStarted;renderAttentionBell();
  $('guestReviewNav').textContent='Reseñas'+(pending?' ('+pending+')':'');
  $('guestReviewStats').textContent=rows.length+' recibidas · '+rows.filter(r=>r.approved).length+' aprobadas · '+pending+' pendientes · '+rows.filter(r=>r.publication_consent!==true).length+' sin autorización';
  list.replaceChildren();
@@ -959,7 +992,7 @@ async function loadGuestReviews(){
  if(r.publication_consent===true){const btn=document.createElement('button');btn.className='btn '+(r.approved?'secondary':'primary');btn.textContent=r.approved?'Retirar publicación':'Aprobar y publicar';btn.onclick=async()=>{btn.disabled=true;try{const changed=await rest('guest_reviews?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',body:JSON.stringify({approved:!r.approved})});if(!changed?.length)throw new Error('No se actualizó la reseña');await loadGuestReviews();}catch(e){alert(e.message);btn.disabled=false;}};card.append(btn);}
  list.append(card);
  }
- }catch(e){if(request!==attentionReviewRequest)return;attentionReviewCount=null;attentionReviewKeys=null;renderAttentionBell();list.textContent='No se pudieron cargar las reseñas: '+e.message;}
+ }catch(e){if(request!==attentionReviewRequest)return;attentionReviewCount=null;attentionReviewKeys=null;attentionReviewCheckedAt=0;renderAttentionBell();list.textContent='No se pudieron cargar las reseñas: '+e.message;}
 }
 
 // Registro comercial v6.2 — acceso exclusivo de administradores.
