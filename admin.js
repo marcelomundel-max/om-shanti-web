@@ -10,6 +10,7 @@ const fmtTime24=d=>new Intl.DateTimeFormat('es-AR',{hour:'2-digit',minute:'2-dig
 let token=null,user=null,bookings=[],blocks=[],history=[],rates=null,ratePeriods=[],stayDiscounts=[],calDate=new Date(),current=null;
 let airbnbSummaries=[],payoneerConversions=[],airbnbDataError='',airbnbDraft=null,conversionDraft=null;
 let payments=[],paymentsError='',manualBlockId=null,manualDraft=null,webPaymentId=null,modalPaymentDraft=null;
+let adminProofDraft=null,adminProofBusy=false;
 let editingRatePeriodId=null;
 let editingStayDiscountId=null;
 let refreshTimer=null, refreshInProgress=false, lastRefreshAt=null;
@@ -176,6 +177,7 @@ function canRecoverWebBooking(b){return (b?.booking_channel||'web')==='web'&&isE
 function isExpiredBooking(b){return b?.status==='pending'&&!b?.proof_path&&new Date(b.expires_at||new Date(new Date(b.created_at).getTime()+7200000))<=new Date()}
 function canRejectWaiting(b){return b?.status==='pending'&&(b.booking_channel||'web')==='web'&&!b.proof_path&&!b.confirmed_on&&!isExpiredBooking(b)}
 function canCopyPendingLink(b){return canRejectWaiting(b)&&!!b.payment_recovery_token}
+function canAttachAdminProof(b){return b?.status==='pending'&&(b.booking_channel||'web')==='web'&&!b.proof_path&&!b.confirmed_on&&!b.is_internal_test&&!paymentsError&&bookingPayments(b.id).length===0&&(!isExpiredBooking(b)||b.checkin>=localDate())}
 async function copyPendingBookingLink(b){
   const btn=$('copyPendingLink');if(btn?.disabled)return;btn.disabled=true;
   try {
@@ -427,9 +429,9 @@ function renderRows(){
   $('rows').innerHTML=arr.map(b=>`<tr><td><strong>${safeHtml(b.guest_name)}</strong>${attentionIsUnread(bookingAttentionKey(b))?'<span class="attention-row-unread">Sin leer</span>':''}<br><span class="small">${safeHtml(b.guest_email||'—')}<br>${safeHtml(b.guest_phone||'—')}<br>${safeHtml(channelName(b.booking_channel))} · ${safeHtml(sourceName(b.commercial_source))}</span></td><td>${b.unit_id==='rustic'?'Rustic':'Zen'}</td><td>${fmt(b.checkin)}<br>${fmt(b.checkout)}</td><td>${ARS(b.total_amount)}</td><td>${ARS(b.deposit_amount)}</td><td><span class="badge ${b.status}">${bookingLabel(b)}</span>${commercialClosingKind(b)==='closing_due'?`<div class="closing-badge">Cierre pendiente · ${ARS(commercialClosingBalance(b))}</div>`:commercialClosingKind(b)==='historical_review'?'<div class="small">Registro histórico por revisar</div>':''}</td><td><button class="btn secondary" onclick="openBooking('${b.id}')">Abrir</button></td></tr>`).join('');
 }
 $('statusFilter').onchange=renderRows;
-window.openBooking=id=>{current=bookings.find(x=>x.id===id);if(!current)return;webPaymentId=null;modalPaymentDraft=null;renderModal();$('bookingModal').classList.add('open');adminBack.arm();const key=bookingAttentionKey(current);if(key)void markAttentionRead([key])};
+window.openBooking=id=>{if(adminProofBusy)return;current=bookings.find(x=>x.id===id);if(!current)return;webPaymentId=null;modalPaymentDraft=null;adminProofDraft=null;renderModal();$('bookingModal').classList.add('open');adminBack.arm();const key=bookingAttentionKey(current);if(key)void markAttentionRead([key])};
 function renderModal(){
- const b=current;if(!b)return;
+ const b=current;if(!b||adminProofBusy)return;
  const expired=isExpiredBooking(b);
  const editable=!expired&&!['rejected','cancelled','completed'].includes(b.status);
  const hist=history.filter(h=>h.booking_id===b.id);
@@ -441,10 +443,12 @@ function renderModal(){
  ${(b.booking_channel||'web')!=='web'&&editable?`<div class="grid2" style="margin:12px 0"><div class="field"><label>Valor total acordado (ARS)</label><input type="number" id="eManualTotal" min="0" max="2147483647" step="1" value="${Number(b.total_amount)}"></div><label style="align-self:center"><input id="eManualLate" type="checkbox" ${b.late_checkout?'checked':''}> Late checkout</label></div>`:''}
   ${(b.booking_channel||'web')==='web'?`<label style="display:block;margin:12px 0"><input id="eWebLate" type="checkbox" ${b.late_checkout?'checked':''} ${editable?'':'disabled'}> Late checkout hasta las 20 hs</label>`:''}
   ${editable?'<button class="btn secondary" id="saveEdit" style="margin-top:12px">Guardar cambios</button>':''}
- <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${canRecoverWebBooking(b)?'<button class="btn primary" id="recoverExpiredBtn">Recuperar como reserva manual</button>':''}${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${canCopyPendingLink(b)?'<button class="btn secondary" id="copyPendingLink">Copiar enlace de pago</button>':''}${canRejectWaiting(b)?'<button class="btn danger" id="rejectBtn">Rechazar solicitud</button>':''}${canCancelBooking(b)?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button>':''}${b.status==='confirmed'?'<button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
- ${renderCancellationFields(b)}<div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label for="rejectReason">${canRejectWaiting(b)?'Motivo interno del rechazo':'Motivo del rechazo'}</label><textarea id="rejectReason" maxlength="500"></textarea>${canRejectWaiting(b)?'<p class="small">Este motivo queda en el historial interno. El huésped recibe un aviso neutral, sin el motivo.</p>':''}</div><button class="btn danger" id="doReject" style="margin-top:10px">${canRejectWaiting(b)?'Confirmar rechazo y liberar cabaña':'Rechazar reserva'}</button></div>
+ <h3>Administración comercial</h3>${renderBookingCommercial(b)}<h3>Acciones</h3><div class="actions">${canAttachAdminProof(b)?`<button type="button" class="btn primary" id="attachAdminProofBtn">${expired?'Revalidar fechas y cargar comprobante web':'Cargar comprobante'}</button>`:''}${canRecoverWebBooking(b)?'<button class="btn primary" id="recoverExpiredBtn">Recuperar como reserva manual</button>':''}${b.status==='pending'&&b.proof_path?'<button class="btn primary" id="confirmBtn">Confirmar</button><button class="btn danger" id="rejectBtn">Rechazar</button>':''}${canCopyPendingLink(b)?'<button class="btn secondary" id="copyPendingLink">Copiar enlace de pago</button>':''}${canRejectWaiting(b)?'<button class="btn danger" id="rejectBtn">Rechazar solicitud</button>':''}${canCancelBooking(b)?'<button class="btn warning" id="cancelBtn">Cancelar reserva</button>':''}${b.status==='confirmed'?'<button class="btn secondary" id="completeBtn">Finalizar</button>':''}</div>
+ ${canAttachAdminProof(b)?`<form id="adminProofForm" class="rate-period-form hidden" style="margin-top:12px"><h4>Cargar comprobante de la reserva web</h4><p class="small">${expired?'La solicitud está vencida. Solo continuá si recibiste el pago por esta solicitud original. El sistema volverá a verificar la disponibilidad.':'Adjuntá el comprobante que recibiste por otro medio.'} Se conservarán el canal web, el origen, el precio y las fechas originales. Después podrás verificar el cobro y confirmar.</p><div class="field"><label for="adminProofFile">Comprobante (JPG, PNG, WebP o PDF; hasta 10 MB)</label><input id="adminProofFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></div><p id="adminProofMsg" class="small" role="status"></p><button type="submit" class="btn primary" id="saveAdminProof">Adjuntar comprobante</button></form>`:''}
+  ${renderCancellationFields(b)}<div id="rejectBox" class="hidden"><div class="field" style="margin-top:12px"><label for="rejectReason">${canRejectWaiting(b)?'Motivo interno del rechazo':'Motivo del rechazo'}</label><textarea id="rejectReason" maxlength="500"></textarea>${canRejectWaiting(b)?'<p class="small">Este motivo queda en el historial interno. El huésped recibe un aviso neutral, sin el motivo.</p>':''}</div><button class="btn danger" id="doReject" style="margin-top:10px">${canRejectWaiting(b)?'Confirmar rechazo y liberar cabaña':'Rechazar reserva'}</button></div>
  <h3>Historial</h3><div class="history">${hist.length?hist.map(h=>`<div class="history-item"><strong>${safeHtml(h.event)}</strong><span class="small">${fmtDateTime24(h.created_at)} · ${safeHtml(h.detail||'')}${h.actor_email?` · Por ${safeHtml(h.actor_email)}`:''}</span></div>`).join(''):'<p class="muted">Sin historial.</p>'}</div>`;
  if($('confirmBtn'))$('confirmBtn').onclick=()=>confirmWebWithPayment(b);
+ if($('attachAdminProofBtn')){$('attachAdminProofBtn').onclick=()=>{$('adminProofForm').classList.remove('hidden');$('adminProofFile').focus()};$('adminProofForm').onsubmit=e=>saveAdminBookingProof(e,b)}
  bindBookingCommercial(b);
  if($('copyPendingLink'))$('copyPendingLink').onclick=()=>copyPendingBookingLink(b);
  if($('rejectBtn'))$('rejectBtn').onclick=()=>{$('rejectBox').classList.remove('hidden');$('rejectReason').focus()};
@@ -471,7 +475,7 @@ function renderModal(){
  }
 }
 
-async function triggerBookingEmail(bookingId, event){
+async function triggerBookingEmail(bookingId, event, emailToken=null){
   const r=await fetch(`${SUPABASE_URL}/functions/v1/send-booking-email`,{
     method:'POST',
     headers:{
@@ -479,13 +483,13 @@ async function triggerBookingEmail(bookingId, event){
       Authorization:`Bearer ${token}`,
       'Content-Type':'application/json'
     },
-    body:JSON.stringify({booking_id:bookingId,event})
+    body:JSON.stringify({booking_id:bookingId,event,...(emailToken?{email_token:emailToken}:{})})
   });
   const text=await r.text();
   let data=null;try{data=text?JSON.parse(text):null}catch(e){}
   if(!r.ok){
     const msg=data?.error||data?.message||text||'No se pudo enviar el email automático.';
-    if(r.status===401 || isExpiredAuthMessage(msg)){handleExpiredAdminSession();throw new Error('Tu sesión venció.');}
+    if((r.status===401&&!emailToken) || isExpiredAuthMessage(msg)){handleExpiredAdminSession();throw new Error('Tu sesión venció.');}
     throw new Error(msg);
   }
   return data;
@@ -618,8 +622,8 @@ async function saveEdit(){
     ...(!isManual&&!sameWebQuote?{late_checkout_amount:q.lateAmount,original_amount:q.originalAmount,discount_percent:q.discountPercent,discount_amount:q.discountAmount,stay_discount_id:q.stayDiscountId}:{})
   },'Reserva modificada',detail)
 }
-$('closeModal').onclick=()=>$('bookingModal').classList.remove('open');
-$('bookingModal').onclick=e=>{if(e.target===$('bookingModal'))$('bookingModal').classList.remove('open')};
+$('closeModal').onclick=()=>{if(!adminProofBusy)$('bookingModal').classList.remove('open')};
+$('bookingModal').onclick=e=>{if(!adminProofBusy&&e.target===$('bookingModal'))$('bookingModal').classList.remove('open')};
 
 function calendarStateFor(unit,iso){
   // Las reservas finalizadas solo se incorporan a la vista histórica del
@@ -1021,6 +1025,33 @@ async function allAdminRows(path,opts={}){const out=[];for(let offset=0;;offset+
 async function waitCommercialRefresh(){for(let i=0;i<50&&refreshInProgress;i++)await new Promise(r=>setTimeout(r,100));await loadAll()}
 function proofButton(path,label='Comprobante'){return path?`<button type="button" class="btn secondary" data-commercial-proof="${safeHtml(path)}">${safeHtml(label)}</button>`:''}
 async function uploadCommercialProof(id,file,draft){if(!file)return null;const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};const ext=types[file.type];if(!ext||file.size>10*1024*1024||file.size===0)throw Error('Usá un JPG, PNG, WebP o PDF de hasta 10 MB.');const fileKey=`${file.name}:${file.size}:${file.lastModified}`;if(draft.path&&draft.fileKey===fileKey)return draft.path;const path=`${id}/payments/${crypto.randomUUID()}.${ext}`;const response=await fetch(`${SUPABASE_URL}/storage/v1/object/booking-proofs/${path}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!response.ok){let msg='No se pudo subir el comprobante';try{const j=await response.json();msg=j.message||j.error||msg}catch(_){}if(response.status===401||isExpiredAuthMessage(msg))handleExpiredAdminSession();throw Error(msg)}draft.path=path;draft.fileKey=fileKey;return path}
+async function saveAdminBookingProof(e,b){
+ e.preventDefault();
+ if(adminProofBusy||current?.id!==b.id)return;
+ const msg=$('adminProofMsg'),file=$('adminProofFile').files[0];
+ if(!file){msg.textContent='Seleccioná un comprobante.';return}
+ const allowExpired=isExpiredBooking(b);
+ if(allowExpired&&!confirm('La solicitud venció. ¿El comprobante corresponde al pago de esta reserva web original? Se verificarán las fechas nuevamente antes de bloquearlas.'))return;
+ if(!adminProofDraft||adminProofDraft.bookingId!==b.id)adminProofDraft={bookingId:b.id,emailToken:crypto.randomUUID()};
+ const draft=adminProofDraft;
+ const controls=[...$('bookingModal').querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);
+ adminProofBusy=true;controls.forEach(([el])=>el.disabled=true);msg.textContent='Subiendo comprobante…';
+ try{
+   const path=await uploadCommercialProof(b.id,file,draft);
+   const shouldNotify=await rest('rpc/om_attach_admin_booking_proof',{method:'POST',body:JSON.stringify({p_booking_id:b.id,p_proof_path:path,p_email_token:draft.emailToken,p_allow_expired:allowExpired})});
+   adminProofDraft=null;
+   msg.textContent='Comprobante guardado. Actualizando reserva…';
+   let warning='';
+   if(shouldNotify===true){try{await triggerBookingEmail(b.id,'booking_created',draft.emailToken)}catch(_){warning=' El comprobante se guardó, pero no se pudo enviar el aviso automático.'}}
+   adminProofBusy=false;
+   try{
+     await waitCommercialRefresh();
+     if(current?.id===b.id&&current.proof_path){renderModal();const key=bookingAttentionKey(current);if(key)void markAttentionRead([key]);if(warning)alert(warning.trim())}
+     else alert('Comprobante guardado. Actualizá el panel para confirmar la reserva.'+warning);
+   }catch(_){alert('Comprobante guardado. Actualizá el panel para confirmar la reserva.'+warning)}
+ }catch(err){msg.textContent='No se pudo adjuntar: '+err.message+' · Revisá el estado antes de reintentar.'}
+ finally{adminProofBusy=false;controls.forEach(([el,disabled])=>el.disabled=disabled)}
+}
 function openManualBooking(blockId=null,recoveryId=null){
  const block=blocks.find(x=>x.id===blockId&&x.source==='manual'),recovery=bookings.find(x=>x.id===recoveryId);
  if(blockId&&!block)return alert('El bloqueo manual no está disponible.');
